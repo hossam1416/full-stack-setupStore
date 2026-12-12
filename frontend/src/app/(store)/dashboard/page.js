@@ -2,32 +2,27 @@
 
 import { Container, Stack } from "@mui/material";
 import { useApi } from "@/hooks/useApi";
-import { cartService } from "@/services/cartService";
 import { orderService } from "@/services/orderService";
-import { favoriteService } from "@/services/favoriteService";
 import { buildService } from "@/services/buildService";
+import { useShop } from "@/context/ShopContext";
 import FadeIn from "@/components/FadeIn";
 import Welcome from "./_components/Welcome";
 import ShopBySection from "./_components/ShopBySection";
 import NewArrivals from "./_components/NewArrivals";
 import TopSellers from "./_components/TopSellers";
 
-// The user's own numbers and latest order, shown by Welcome.
+// The user's orders and saved builds, for Welcome.
 // A request that fails just counts as empty, so one error doesn't break the page.
 async function loadOverview() {
   const safe = (request, fallback) => request.catch(() => fallback);
 
-  const [cart, orders, favorites, builds] = await Promise.all([
-    safe(cartService.get(), { items: [] }),
+  const [orders, builds] = await Promise.all([
     safe(orderService.list(), []),
-    safe(favoriteService.list(), []),
     safe(buildService.list(), []),
   ]);
 
   return {
-    cartItems: cart.items.reduce((sum, item) => sum + item.quantity, 0),
     activeOrders: orders.filter((o) => o.status === "pending" || o.status === "shipped").length,
-    favorites: favorites.length,
     lastOrder: orders[0] ?? null, // the API returns newest first
     savedBuilds: builds.length,
   };
@@ -35,7 +30,11 @@ async function loadOverview() {
 
 // Home of the store after login. The sections appear one after another (0.1 s apart).
 export default function DashboardPage() {
-  const { data: overview } = useApi(loadOverview);
+  const { data } = useApi(loadOverview);
+  // The cart and favorites counts are already known by ShopContext (the header badges
+  // use them too), so they aren't loaded again here
+  const { cartCount, favoriteIds } = useShop();
+  const overview = data && { ...data, cartItems: cartCount, favorites: favoriteIds.length };
 
   const sections = [
     <Welcome key="welcome" overview={overview} />,

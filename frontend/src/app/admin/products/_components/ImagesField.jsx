@@ -6,6 +6,7 @@ import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import { uploadService } from "@/services/uploadService";
 import MonoLabel from "@/components/MonoLabel";
+import { productPhoto } from "@/theme/patterns";
 
 // The product's photos: thumbnails, an upload button, remove (✕) and "click to make main".
 // images: list of URLs, the first one is the main photo shown on cards.
@@ -65,12 +66,7 @@ export default function ImagesField({ images, onChange, onBusy }) {
                   overflow: "hidden",
                 }}
               >
-                <Box
-                  component="img"
-                  src={url}
-                  alt=""
-                  sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
+                <Box component="img" src={url} alt="" sx={productPhoto(0.5)} />
               </ButtonBase>
             </Tooltip>
             {i === 0 && (

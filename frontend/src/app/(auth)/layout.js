@@ -6,7 +6,6 @@ import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import MonoLabel from "@/components/MonoLabel";
 import FadeIn from "@/components/FadeIn";
-import { gridPattern } from "@/theme/patterns";
 
 // Login / register / forgot / reset share this screen:
 // the form on one side, a brand panel on the other (hidden on phones).
@@ -39,7 +38,7 @@ const POINTS = [
   ["Track", "Every order, from pending to delivered"],
 ];
 
-// The right half (desktop only): the brand on the blueprint grid.
+// The right half (desktop only): the brand.
 function BrandPanel() {
   return (
     <Box
@@ -51,7 +50,6 @@ function BrandPanel() {
         borderLeft: 1,
         borderColor: "divider",
         bgcolor: "background.paper",
-        ...gridPattern(40),
       }}
     >
       <Logo variant="full" height={150} />

@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Box, TextField } from "@mui/material";
+import { Alert, Box, TextField } from "@mui/material";
 import { useAuth } from "@/context/AuthContext";
 import AuthForm, { AuthLink } from "../_components/AuthForm";
 import PasswordField from "@/components/PasswordField";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -25,6 +25,8 @@ export default function LoginPage() {
         </>
       }
     >
+      {/* why the user is here: the session expired, or the password changed elsewhere */}
+      {notice && <Alert severity="info">{notice}</Alert>}
       <TextField
         label="Email"
         type="email"

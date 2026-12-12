@@ -13,6 +13,7 @@ import { HAIRLINE } from "@/theme/patterns";
 import { readDraft, saveDraft, toComponents } from "../_components/draft";
 import SlotRow from "./_components/SlotRow";
 import BuildPanel from "./_components/BuildPanel";
+import BuildInsights from "./_components/BuildInsights";
 
 const HEADER_HEIGHT = 64; // the store header is sticky: the panel sticks just below it
 
@@ -23,14 +24,21 @@ function nextEmptySlot(parts, from) {
   return order.find((s) => !parts[s.key])?.key ?? null;
 }
 
-// /builder/manual: the slots on the left, one open at a time (the next one opens by itself
-// after a choice), the build on the right (a bottom bar + sheet on phones).
-// Drag a part onto the build or press +. The build is saved in the browser as a draft.
+// /builder/manual: the steps on the left (motherboard first, like a real build), one open
+// at a time (the next one opens by itself after a choice), the build on the right
+// (a bottom bar + sheet on phones). Drag a part onto the build or press +.
+// The build is saved in the browser as a draft.
 export default function ManualBuilderPage() {
-  const [parts, setParts] = useState(readDraft); // { cpu: product, ... }
-  const [open, setOpen] = useState(() => nextEmptySlot(readDraft(), "case") ?? "cpu");
+  const [parts, setParts] = useState(readDraft); // { motherboard: product, ... }
+  const [open, setOpen] = useState(() => nextEmptySlot(readDraft(), "case") ?? "motherboard");
   const [dragging, setDragging] = useState(null); // { slot, product } while a card is dragged
   const [sheetOpen, setSheetOpen] = useState(false); // the build sheet on phones
+  // The power button: "on" / "failed" for one exact set of parts. Changing a part
+  // turns the PC off again, without an effect: the saved key simply stops matching.
+  const [power, setPower] = useState({ state: "off", key: "" });
+  // The drawing of the build: "2d" or "3d" (one value, so the desktop panel and the
+  // phone sheet show the same one)
+  const [view, setView] = useState("2d");
 
   useEffect(() => saveDraft(parts), [parts]);
 
@@ -40,6 +48,15 @@ export default function ManualBuilderPage() {
     () => (count ? buildService.check(components) : Promise.resolve(null)),
     [components],
   );
+
+  const powerKey = JSON.stringify(components);
+  const powerState = power.key === powerKey ? power.state : "off";
+  // On: every check passes. Off again on a second press. Problems: "failed" (shown in red)
+  function pressPower() {
+    if (powerState === "on") return setPower({ state: "off", key: powerKey });
+    setPower({ state: check?.overallCompatible ? "on" : "failed", key: powerKey });
+  }
+  const problems = check?.checks.filter((c) => !c.compatible).length ?? 0;
 
   function choose(slot, product) {
     const next = { ...parts, [slot]: product };
@@ -53,12 +70,16 @@ export default function ManualBuilderPage() {
     <BuildPanel
       parts={parts}
       check={check}
+      power={powerState}
+      onPower={pressPower}
+      view={view}
+      onView={setView}
       dragging={dragging}
       onDrop={() => dragging && choose(dragging.slot, dragging.product)}
       onRemove={remove}
       onClear={() => {
         setParts({});
-        setOpen("cpu");
+        setOpen("motherboard");
       }}
       onPickSlot={(slot) => {
         setOpen(slot);
@@ -74,8 +95,8 @@ export default function ManualBuilderPage() {
         Build it yourself
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3, maxWidth: 640 }}>
-        Go slot by slot: drag a part onto your build or press +, and the next slot opens. Only parts
-        that fit what you picked are shown.
+        Build it in the real order, starting with the motherboard. Drag a part onto your build or
+        press +, and the next step opens. Only parts that fit what you picked are shown.
       </Typography>
 
       <Box
@@ -88,24 +109,29 @@ export default function ManualBuilderPage() {
         }}
       >
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.5 }}>
-          {BUILDER_SLOTS.map((slot) => {
+          {BUILDER_SLOTS.map((slot, index) => {
             // the other chosen parts: each option is checked against them
             const { [slot.key]: _own, ...others } = components;
             return (
               <SlotRow
                 key={slot.key}
                 slot={slot}
+                step={index + 1}
+                parts={parts}
+                check={check}
                 chosen={parts[slot.key]}
                 open={open === slot.key}
                 onToggle={() => setOpen(open === slot.key ? null : slot.key)}
                 components={others}
-                recommendedWattage={check?.recommendedWattage}
                 onChoose={choose}
                 onDragStart={(slotKey, product) => setDragging({ slot: slotKey, product })}
                 onDragEnd={() => setDragging(null)}
               />
             );
           })}
+
+          {/* tips, power used and CPU/GPU balance, right under the steps */}
+          <BuildInsights parts={parts} check={check} onOpen={setOpen} />
         </Box>
 
         {/* desktop: the build stays in view on the right */}
@@ -151,8 +177,8 @@ export default function ManualBuilderPage() {
           </Typography>
         </Box>
         {check && (
-          <MonoLabel color={check.overallCompatible ? "success.main" : "error.main"}>
-            {check.overallCompatible ? "✓ compatible" : "✗ check issues"}
+          <MonoLabel color={problems ? "error.main" : "success.main"}>
+            {problems ? `✗ ${problems} ${problems === 1 ? "problem" : "problems"}` : "✓ compatible"}
           </MonoLabel>
         )}
         <Button component="span" variant="contained" size="small" endIcon={<KeyboardArrowUpIcon />}>

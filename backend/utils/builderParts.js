@@ -53,7 +53,7 @@ export const loadAllParts = async () => {
     category: { $in: categories.map((c) => c._id) },
     stock: { $gt: 0 },
   })
-    .select("name slug price images brand specs category")
+    .select("name slug price images brand specs category stock")
     .lean();
 
   const parts = Object.fromEntries(BUILDER_SLOTS.map((slot) => [slot, []]));

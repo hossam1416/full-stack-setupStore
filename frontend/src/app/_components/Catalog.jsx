@@ -17,10 +17,10 @@ import { sectionService } from "@/services/sectionService";
 import { productService } from "@/services/productService";
 import SectionHeading from "@/components/SectionHeading";
 import MonoLabel from "@/components/MonoLabel";
-import { gridPattern } from "@/theme/patterns";
 import { loginHref } from "@/components/AuthGuards";
 import LandingSection from "./LandingSection";
 import { CATALOG } from "./content";
+import { tilePhotoStyle } from "@/theme/patterns";
 
 // Everything here comes from the database: what the admin added is what visitors see.
 async function loadCatalog() {
@@ -51,7 +51,7 @@ export default function Catalog() {
                 <Skeleton variant="rounded" height={280} />
               </Grid>
             ))
-          : data.sections.map((section, i) => (
+          : data.sections.map((section) => (
               <Grid key={section._id} size={{ xs: 12, sm: 6, md: 4 }}>
                 <SectionCard section={section} />
               </Grid>
@@ -82,10 +82,10 @@ function SectionCard({ section }) {
               component="img"
               image={image}
               alt=""
-              sx={{ height: "100%", objectFit: "cover" }}
+              sx={{ height: "100%", ...tilePhotoStyle(image) }}
             />
           ) : (
-            <Box sx={{ height: "100%", ...gridPattern(24) }} />
+            <Box sx={{ height: "100%", bgcolor: "background.default" }} />
           )}
         </Box>
 

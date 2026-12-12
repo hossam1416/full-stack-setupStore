@@ -15,15 +15,16 @@ export const getQuestions = (req, res) => {
 };
 
 // POST /api/builder/recommend   body: { answers: { usage, budget, ... } }
-// answers -> profile (what matters, minimums) -> up to 3 builds. Bad answers are a 400
+// answers -> profile (targets, what matters, minimums) -> up to 3 builds. Bad answers are a 400
 export const recommendBuild = async (req, res) => {
   const profile = buildProfile(req.body?.answers);
   const result = await recommend(profile);
 
   res.status(200).json({
     profile: {
-      weights: profile.weights,
-      cpuFocus: profile.cpuFocus,
+      goal: profile.goal,
+      targets: profile.targets,
+      importance: profile.importance,
       min: profile.min,
     },
     ...result,
@@ -31,8 +32,8 @@ export const recommendBuild = async (req, res) => {
 };
 
 // POST /api/builder/check-compatibility   body: { components: { cpu, motherboard, ... } }
-// With a CPU and a GPU it also gives their performance (0-100, the strongest in the store
-// = 100), so the page can show whether the build is balanced
+// With a CPU and a GPU it also gives their gaming performance (0-100, the strongest in the
+// store = 100), so the page can show whether the build is balanced
 export const checkCompatibility = async (req, res) => {
   const parts = await loadSelectedParts(req.body?.components);
   const result = runChecks(parts);
@@ -43,7 +44,7 @@ export const checkCompatibility = async (req, res) => {
       Product.find({ category: parts.gpu.category._id }).lean(),
     ]);
     result.performance = {
-      cpu: scoreProducts(cpus, "cpu").get(parts.cpu._id.toString())?.score ?? null,
+      cpu: scoreProducts(cpus, "cpuGaming").get(parts.cpu._id.toString())?.score ?? null,
       gpu: scoreProducts(gpus, "gpu").get(parts.gpu._id.toString())?.score ?? null,
     };
   }

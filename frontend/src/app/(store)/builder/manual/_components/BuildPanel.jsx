@@ -2,11 +2,27 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
-import { Alert, Box, Button, IconButton, TextField, Tooltip, Typography } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import {
+  Alert,
+  Box,
+  Button,
+  ButtonBase,
+  Collapse,
+  Skeleton,
+  ToggleButton,
+  ToggleButtonGroup,
+  IconButton,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
+import PowerSettingsNewIcon from "@mui/icons-material/PowerSettingsNew";
+import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { buildService } from "@/services/buildService";
 import { useShop } from "@/context/ShopContext";
 import MonoLabel from "@/components/MonoLabel";
@@ -17,14 +33,28 @@ import { FONTS } from "@/theme/theme";
 import { HAIRLINE, tint } from "@/theme/patterns";
 import { toComponents } from "../../_components/draft";
 import CaseBlueprint from "./CaseBlueprint";
+import { FIX_SLOT } from "./guide";
+
+// The 3D drawing (three.js) is only downloaded when the user switches to 3D
+const CaseBlueprint3D = dynamic(() => import("./CaseBlueprint3D"), {
+  ssr: false,
+  loading: () => <Skeleton variant="rounded" height={300} />,
+});
 
 // The build: on the side of the page (desktop) or in a sheet from the bottom (phone).
 // The whole panel is the drop zone: a part dropped anywhere on it goes to its own slot.
-// Below the parts: price, power, CPU/GPU balance, compatibility, and Save / Add to cart.
+// From the top: the problems (each with a Fix button), the drawing with the power button,
+// the parts (✕ removes one), the price + Add to cart, the checks that passed, Save.
+// Tips, power and CPU/GPU balance are under the steps on the page (BuildInsights).
 // check: the answer of POST /builder/check-compatibility (null while nothing is chosen).
+// power: "off" | "on" | "failed" (see the page).
 export default function BuildPanel({
   parts,
   check,
+  power,
+  onPower,
+  view,
+  onView,
   dragging,
   onDrop,
   onRemove,
@@ -34,6 +64,8 @@ export default function BuildPanel({
   const components = toComponents(parts);
   const count = Object.keys(parts).length;
   const total = Object.values(parts).reduce((sum, p) => sum + p.price, 0);
+  const problems = check?.checks.filter((c) => !c.compatible) ?? [];
+  const passed = check?.checks.filter((c) => c.compatible) ?? [];
 
   return (
     <Box
@@ -63,19 +95,53 @@ export default function BuildPanel({
         <MonoLabel color="primary.main">
           / Your build · {count}/{BUILDER_SLOTS.length}
         </MonoLabel>
-        {count > 0 && (
-          <Button size="small" color="inherit" onClick={onClear}>
-            Clear
-          </Button>
-        )}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {count > 0 && (
+            <Button size="small" color="inherit" onClick={onClear}>
+              Clear
+            </Button>
+          )}
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={view}
+            onChange={(_, next) => next && onView(next)}
+            aria-label="Drawing"
+          >
+            <ToggleButton value="2d" sx={{ px: 1, py: 0.25, fontSize: 12 }}>
+              2D
+            </ToggleButton>
+            <ToggleButton value="3d" sx={{ px: 1, py: 0.25, fontSize: 12 }}>
+              3D
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
       </Box>
+
+      {problems.length > 0 && <Problems problems={problems} onFix={onPickSlot} />}
 
       <Box sx={{ p: 1.5, borderBottom: HAIRLINE }}>
-        <CaseBlueprint parts={parts} draggingSlot={dragging?.slot} onPickSlot={onPickSlot} />
+        {/* the 3D drawing is only to look at: clicking a part there does nothing */}
+        {view === "3d" ? (
+          <CaseBlueprint3D
+            parts={parts}
+            power={power}
+            draggingSlot={dragging?.slot}
+            conflicts={problems.map((c) => FIX_SLOT[c.pair]).filter(Boolean)}
+          />
+        ) : (
+          <CaseBlueprint
+            parts={parts}
+            power={power}
+            draggingSlot={dragging?.slot}
+            onPickSlot={onPickSlot}
+          />
+        )}
+        <PowerButton parts={parts} power={power} onPower={onPower} problems={problems.length} />
       </Box>
 
-      {/* one line per slot: the chosen part, or a dashed spot to drop one */}
-      <Box sx={{ p: 1 }}>
+      {/* one line per part: the chosen one with ✕, or a dashed spot to drop one */}
+      <Box sx={{ p: 1, borderBottom: HAIRLINE }}>
         {BUILDER_SLOTS.map((slot) => {
           const product = parts[slot.key];
           const target = dragging?.slot === slot.key;
@@ -84,10 +150,10 @@ export default function BuildPanel({
               key={slot.key}
               sx={{
                 display: "grid",
-                gridTemplateColumns: "84px 1fr auto",
+                gridTemplateColumns: "104px minmax(0, 1fr) 30px",
                 alignItems: "center",
                 gap: 1,
-                minHeight: 40,
+                minHeight: 38,
                 px: 1,
                 borderRadius: 1,
                 border: 1,
@@ -96,7 +162,7 @@ export default function BuildPanel({
                 bgcolor: target ? tint() : "transparent",
               }}
             >
-              <MonoLabel sx={{ fontSize: 11 }}>{slot.label}</MonoLabel>
+              <MonoLabel sx={{ fontSize: 11, whiteSpace: "nowrap" }}>{slot.label}</MonoLabel>
               {product ? (
                 <Typography variant="body2" fontWeight={600} noWrap title={product.name}>
                   {product.name}
@@ -107,8 +173,12 @@ export default function BuildPanel({
                 </Typography>
               )}
               {product && (
-                <Tooltip title="Remove">
-                  <IconButton size="small" onClick={() => onRemove(slot.key)}>
+                <Tooltip title={`Remove ${slot.label.toLowerCase()}`}>
+                  <IconButton
+                    size="small"
+                    onClick={() => onRemove(slot.key)}
+                    aria-label={`Remove ${product.name}`}
+                  >
                     <CloseIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
@@ -118,148 +188,155 @@ export default function BuildPanel({
         })}
       </Box>
 
-      <Box sx={{ px: 2, py: 1.5, borderTop: HAIRLINE }}>
+      <Box sx={{ px: 2, py: 1.5, display: "grid", gap: 1.25 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <Typography fontWeight={700}>Total</Typography>
           <Typography sx={{ fontFamily: FONTS.mono, fontSize: 22 }}>
             <AnimatedNumber value={total} format={formatPrice} />
           </Typography>
         </Box>
-      </Box>
-
-      {check?.estimatedPower > 0 && <PowerMeter check={check} psu={parts.psu} />}
-      {check?.performance && <Balance performance={check.performance} />}
-      {check?.checks.length > 0 && <Checks checks={check.checks} />}
-
-      <Box sx={{ p: 2, borderTop: HAIRLINE, display: "grid", gap: 1 }}>
-        <SaveBuild components={components} disabled={count === 0} />
         <AddAllToCart products={Object.values(parts)} />
       </Box>
-    </Box>
-  );
-}
 
-// How much power the build uses, against the chosen power supply:
-//   ≈ 480W of 650W  [██████░░░░]
-// Green under 80% of the PSU, orange up to 100%, red above. Without a PSU: what to look for.
-function PowerMeter({ check, psu }) {
-  const wattage = psu?.specs?.Wattage;
-  const used = wattage ? check.estimatedPower / wattage : 0;
-  const color = used > 1 ? "error.main" : used > 0.8 ? "warning.main" : "success.main";
+      {passed.length > 0 && <PassedChecks checks={passed} />}
 
-  return (
-    <Box sx={{ px: 2, py: 1.5, borderTop: HAIRLINE }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.75 }}>
-        <MonoLabel color="primary.main">/ Power</MonoLabel>
-        <MonoLabel sx={{ textTransform: "none" }}>
-          ≈ {check.estimatedPower}W{wattage ? ` of ${wattage}W` : ""}
-        </MonoLabel>
+      <Box sx={{ p: 2, borderTop: HAIRLINE }}>
+        <SaveBuild components={components} disabled={count === 0} />
       </Box>
-      {wattage ? (
-        <Bar value={used} color={color} />
-      ) : (
-        <Typography variant="caption" color="text.secondary">
-          Pick a power supply of at least {check.recommendedWattage}W
-        </Typography>
-      )}
     </Box>
   );
 }
 
-// CPU and GPU strength side by side (0-100, the strongest in the store = 100).
-// A big gap means one part waits for the other.
-const BALANCE_GAP = 30;
+// What's wrong, in red, at the top of the panel. "Fix" opens the step to change.
+// A new problem slides in; a fixed one fades out.
+function Problems({ problems, onFix }) {
+  return (
+    <Box sx={{ px: 2, py: 1.5, borderBottom: HAIRLINE, bgcolor: tint(0.06, "error") }}>
+      <MonoLabel color="error.main">
+        / {problems.length} {problems.length === 1 ? "problem" : "problems"} to fix
+      </MonoLabel>
+      <AnimatePresence initial={false}>
+        {problems.map((c) => (
+          <motion.div
+            key={c.pair}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25 }}
+            style={{ overflow: "hidden" }}
+          >
+            <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", mt: 1 }}>
+              <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main", mt: "2px" }} />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" fontWeight={600}>
+                  {c.pair}
+                </Typography>
+                <Typography variant="caption" color="error.main">
+                  {c.reason}
+                </Typography>
+              </Box>
+              {FIX_SLOT[c.pair] && (
+                <Button size="small" color="error" onClick={() => onFix(FIX_SLOT[c.pair])}>
+                  Fix
+                </Button>
+              )}
+            </Box>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </Box>
+  );
+}
 
-function Balance({ performance }) {
-  const { cpu, gpu } = performance;
-  if (cpu === null || gpu === null) return null;
+// Under the drawing: turn the PC on. It needs a motherboard, a CPU and a power supply.
+// With problems it "fails": the drawing flashes red and the message says why.
+function PowerButton({ parts, power, onPower, problems }) {
+  const ready = parts.motherboard && parts.cpu && parts.psu;
+  const on = power === "on";
 
-  let verdict = { text: "CPU and graphics card are well matched", color: "success.main" };
-  if (gpu - cpu > BALANCE_GAP) {
-    verdict = { text: "The CPU may hold this graphics card back", color: "warning.main" };
-  } else if (cpu - gpu > BALANCE_GAP) {
-    verdict = { text: "The graphics card is the weak part of this build", color: "warning.main" };
-  }
+  const message = !ready
+    ? "Add a motherboard, a CPU and a power supply to turn it on"
+    : power === "failed"
+      ? problems === 1
+        ? "It won't start: fix the problem above"
+        : "It won't start: fix the problems above"
+      : on
+        ? "Running: fans spinning, air flowing front to back"
+        : "Press to turn your build on";
 
   return (
-    <Box sx={{ px: 2, py: 1.5, borderTop: HAIRLINE, display: "grid", gap: 0.75 }}>
-      <MonoLabel color="primary.main">/ Balance</MonoLabel>
-      {[
-        ["CPU", cpu],
-        ["GPU", gpu],
-      ].map(([label, score]) => (
-        <Box
-          key={label}
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "36px 1fr 36px",
-            gap: 1,
-            alignItems: "center",
-          }}
-        >
-          <MonoLabel sx={{ fontSize: 11 }}>{label}</MonoLabel>
-          <Bar value={score / 100} color="primary.main" />
-          <MonoLabel sx={{ fontSize: 11, textAlign: "right" }}>{Math.round(score)}</MonoLabel>
-        </Box>
-      ))}
-      <Typography variant="caption" color={verdict.color}>
-        {verdict.text}
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mt: 1 }}>
+      <Tooltip title={on ? "Turn off" : "Turn on"}>
+        <span>
+          <IconButton
+            onClick={onPower}
+            disabled={!ready}
+            aria-pressed={on}
+            aria-label={on ? "Turn the PC off" : "Turn the PC on"}
+            sx={{
+              border: 2,
+              borderColor: on ? "success.main" : power === "failed" ? "error.main" : "divider",
+              color: on ? "success.main" : power === "failed" ? "error.main" : "text.secondary",
+              boxShadow: on
+                ? "0 0 12px rgba(var(--mui-palette-success-mainChannel) / 0.6)"
+                : "none",
+              transition: "all 0.3s",
+            }}
+          >
+            <PowerSettingsNewIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Typography
+        variant="caption"
+        color={power === "failed" ? "error.main" : on ? "success.main" : "text.secondary"}
+      >
+        {message}
       </Typography>
     </Box>
   );
 }
 
-// A thin bar filled to `value` (0-1); it slides to its new length when the value changes
-function Bar({ value, color }) {
-  return (
-    <Box sx={{ height: 6, borderRadius: 3, bgcolor: "divider", overflow: "hidden" }}>
-      <Box
-        sx={{
-          height: "100%",
-          width: `${Math.min(value, 1) * 100}%`,
-          bgcolor: color,
-          transition: "width 0.4s ease-out",
-        }}
-      />
-    </Box>
-  );
-}
+// "✓ 6 checks passed": closed by default, opens to list them
+function PassedChecks({ checks }) {
+  const [open, setOpen] = useState(false);
 
-// ✓ / ✗ per compatibility check; a new check slides in when a part is added
-function Checks({ checks }) {
   return (
-    <Box sx={{ px: 2, py: 1.5, borderTop: HAIRLINE }}>
-      <MonoLabel color="primary.main">/ Compatibility</MonoLabel>
-      <AnimatePresence initial={false}>
-        {checks.map((c) => (
-          <motion.div
-            key={c.pair}
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-          >
-            <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
-              {c.compatible ? (
-                <CheckCircleOutlineIcon sx={{ fontSize: 18, color: "success.main", mt: "1px" }} />
-              ) : (
-                <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main", mt: "1px" }} />
-              )}
-              <Box>
-                <Typography variant="body2" fontWeight={600}>
-                  {c.pair}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  color={c.compatible ? "text.secondary" : "error.main"}
-                >
-                  {c.reason}
-                </Typography>
-              </Box>
+    <Box sx={{ borderTop: HAIRLINE }}>
+      <ButtonBase
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        sx={{ width: "100%", justifyContent: "space-between", px: 2, py: 1.5 }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <CheckCircleOutlineIcon sx={{ fontSize: 18, color: "success.main" }} />
+          <Typography variant="body2" fontWeight={600}>
+            {checks.length} compatibility {checks.length === 1 ? "check" : "checks"} passed
+          </Typography>
+        </Box>
+        <ExpandMoreIcon
+          sx={{
+            fontSize: 20,
+            color: "text.secondary",
+            transition: "transform 0.2s",
+            transform: open ? "rotate(180deg)" : "none",
+          }}
+        />
+      </ButtonBase>
+      <Collapse in={open}>
+        <Box sx={{ px: 2, pb: 1.5, display: "grid", gap: 0.75 }}>
+          {checks.map((c) => (
+            <Box key={c.pair}>
+              <Typography variant="body2" fontWeight={600}>
+                {c.pair}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {c.reason}
+              </Typography>
             </Box>
-          </motion.div>
-        ))}
-      </AnimatePresence>
+          ))}
+        </Box>
+      </Collapse>
     </Box>
   );
 }
@@ -298,20 +375,24 @@ function SaveBuild({ components, disabled }) {
   return (
     <Box component="form" onSubmit={save} sx={{ display: "grid", gap: 1 }}>
       {state.error && <Alert severity="error">{state.error}</Alert>}
-      <TextField
-        size="small"
-        placeholder="Build name, e.g. Gaming 1440p"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <Button
-        type="submit"
-        variant="outlined"
-        disabled={disabled || !name.trim()}
-        loading={state.saving}
-      >
-        Save build
-      </Button>
+      <Box sx={{ display: "flex", gap: 1 }}>
+        <TextField
+          size="small"
+          placeholder="Name, e.g. Gaming 1440p"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          slotProps={{ htmlInput: { "aria-label": "Build name" } }}
+        />
+        <Button
+          type="submit"
+          variant="outlined"
+          disabled={disabled || !name.trim()}
+          loading={state.saving}
+          sx={{ flexShrink: 0 }}
+        >
+          Save
+        </Button>
+      </Box>
     </Box>
   );
 }

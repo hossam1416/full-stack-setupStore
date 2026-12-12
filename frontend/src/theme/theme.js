@@ -4,18 +4,21 @@ import { createTheme } from "@mui/material/styles";
 
 // Fonts are loaded in app/layout.js and exposed as CSS variables.
 export const FONTS = {
-  heading: "var(--font-heading), system-ui, sans-serif", // Saira: squared, like the logo text
-  body: "var(--font-body), system-ui, sans-serif", // IBM Plex Sans
-  mono: "var(--font-mono), ui-monospace, monospace", // IBM Plex Mono: specs, numbers, labels
+  display: "var(--font-display), system-ui, sans-serif", // Bungee Inline: big titles only (h1, h2)
+  body: "var(--font-body), system-ui, sans-serif", // Chivo: text and smaller headings
+  mono: "var(--font-mono), ui-monospace, monospace", // Chivo Mono: prices, specs, labels
 };
 
-const heading = (fontSize, extra = {}) => ({
-  fontFamily: FONTS.heading,
-  fontWeight: 700,
+// h1 / h2: Bungee Inline has a single weight (400) and only capital letters.
+const display = {
+  fontFamily: FONTS.display,
+  fontWeight: 400,
   lineHeight: 1.1,
-  ...(fontSize && { fontSize }),
-  ...extra,
-});
+  letterSpacing: "0.01em",
+};
+
+// h3 - h6: Chivo, bold
+const heading = (fontWeight = 700) => ({ fontFamily: FONTS.body, fontWeight, lineHeight: 1.2 });
 
 // Two color schemes in one theme. MUI turns every color into a CSS variable
 // (var(--mui-palette-...)), so switching light <-> dark only swaps a class on <html>:
@@ -26,24 +29,25 @@ const theme = createTheme({
   colorSchemes: {
     light: {
       palette: {
-        primary: { main: "#2563eb", light: "#60a5fa", dark: "#1d4ed8" }, // the logo blue
+        primary: { main: "#b91c1c", light: "#dc2626", dark: "#991b1b" }, // crimson
         success: { main: "#16a34a" },
-        error: { main: "#dc2626" },
+        // a pinker red than the primary, so an error never looks like a normal button
+        error: { main: "#e11d48" },
         warning: { main: "#d97706" },
-        background: { default: "#f6f7f9", paper: "#ffffff" },
-        text: { primary: "#0b1220", secondary: "#5b6474" },
-        divider: "#dfe3ea",
+        background: { default: "#f7f5f5", paper: "#ffffff" },
+        text: { primary: "#18181b", secondary: "#5f5858" },
+        divider: "#e7e1e1",
       },
     },
     dark: {
       palette: {
-        primary: { main: "#60a5fa", light: "#93c5fd", dark: "#3b82f6" },
+        primary: { main: "#ef4444", light: "#f87171", dark: "#dc2626" },
         success: { main: "#4ade80" },
-        error: { main: "#f87171" },
+        error: { main: "#fb7185" },
         warning: { main: "#fbbf24" },
-        background: { default: "#0a0f1a", paper: "#101725" },
-        text: { primary: "#eef2f7", secondary: "#8f9bb0" },
-        divider: "#1e2737",
+        background: { default: "#0f0d0d", paper: "#181414" },
+        text: { primary: "#f4efef", secondary: "#a39a9a" },
+        divider: "#2a2323",
       },
     },
   },
@@ -53,16 +57,12 @@ const theme = createTheme({
 
   typography: {
     fontFamily: FONTS.body,
-    h1: heading(undefined, {
-      fontWeight: 800,
-      textTransform: "uppercase",
-      letterSpacing: "-0.01em",
-    }),
-    h2: heading(undefined, { fontWeight: 800 }),
+    h1: display,
+    h2: display,
     h3: heading(),
     h4: heading(),
-    h5: heading(undefined, { fontWeight: 600 }),
-    h6: heading(undefined, { fontWeight: 600 }),
+    h5: heading(600),
+    h6: heading(600),
     overline: { fontFamily: FONTS.mono, fontWeight: 500, letterSpacing: "0.08em" },
     button: { textTransform: "none", fontWeight: 600 },
   },

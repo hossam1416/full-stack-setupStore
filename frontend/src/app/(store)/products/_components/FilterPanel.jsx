@@ -23,7 +23,7 @@ import { readList, toggleInList } from "./useShopParams";
 const VISIBLE_OPTIONS = 6; // longer lists get a "Show all" button
 
 // Internal number the PC builder ranks parts with; not something shoppers filter by.
-const HIDDEN_SPECS = ["Performance Score"];
+const HIDDEN_SPECS = ["Performance Score", "Gaming Score"];
 
 // The filter sidebar. Everything it offers comes from /products/filters, so a new
 // category or spec added by the admin gets its filters automatically.

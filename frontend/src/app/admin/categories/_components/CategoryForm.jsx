@@ -16,6 +16,7 @@ import {
 import { categoryService } from "@/services/categoryService";
 import MonoLabel from "@/components/MonoLabel";
 import { BUILDER_SLOTS } from "@/utils/builderSlots";
+import ImageUpload from "../../_components/ImageUpload";
 import SpecsEditor, { toRow, toSpecs } from "./SpecsEditor";
 
 // Add / edit a category in a dialog. `category` = the one to edit, or null to add one.
@@ -30,6 +31,7 @@ export default function CategoryForm({ category, sections, categories, onSaved, 
     builderSlot: category?.builderSlot ?? "",
   });
   const [specRows, setSpecRows] = useState((category?.specifications ?? []).map(toRow));
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -82,11 +84,11 @@ export default function CategoryForm({ category, sections, categories, onSaved, 
 
           <TextField label="Description" multiline minRows={2} {...field("description")} />
 
-          <TextField
-            label="Image"
-            placeholder="https://... or /images/cpu.jpg"
-            helperText="Shown on the category tile of the dashboard. Empty = an icon"
-            {...field("image")}
+          <ImageUpload
+            hint="Shown on the category tile of the dashboard. No photo = an icon"
+            value={values.image}
+            onChange={(image) => setValues((v) => ({ ...v, image }))}
+            onBusy={setUploading}
           />
 
           <TextField
@@ -123,7 +125,8 @@ export default function CategoryForm({ category, sections, categories, onSaved, 
           <Button onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" loading={saving}>
+          {/* can't save while the photo is still uploading: it would be missing */}
+          <Button type="submit" variant="contained" loading={saving} disabled={uploading}>
             {category ? "Save" : "Add category"}
           </Button>
         </DialogActions>

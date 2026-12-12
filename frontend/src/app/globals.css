@@ -2,3 +2,46 @@
 html {
   scroll-behavior: smooth;
 }
+
+/* Full-width bands (the dashboard's Welcome) are 100vw wide, which on Windows includes the
+   scrollbar: clip the overflow so the page never scrolls sideways. clip, not hidden, so the
+   sticky header keeps working. */
+body {
+  overflow-x: clip;
+}
+
+/* Scrollbars in the site's style, for the page and every scrolling box: a slim bar in the
+   page background with a hairline edge, a muted thumb that turns crimson on hover/drag.
+   The colors are the theme's CSS variables, so light / dark mode follow by themselves. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--mui-palette-background-default);
+  border-left: 1px solid var(--mui-palette-divider);
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--mui-palette-text-secondary) 40%, transparent);
+  border: 2px solid var(--mui-palette-background-default); /* a gap around it: looks slimmer */
+  border-radius: 4px; /* the theme's sharp corners */
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--mui-palette-primary-main);
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--mui-palette-primary-dark);
+}
+::-webkit-scrollbar-corner {
+  background: var(--mui-palette-background-default);
+}
+
+/* Firefox has no ::-webkit-scrollbar: only colors and a thin width. (Inside @supports so
+   Chrome, which also knows scrollbar-color, keeps the full style above.) */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--mui-palette-text-secondary) 40%, transparent)
+      var(--mui-palette-background-default);
+  }
+}

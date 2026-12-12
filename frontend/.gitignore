@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# product photos: the source files of what is uploaded to Cloudinary (the site reads
+# the photos from Cloudinary, so they don't belong in the repo)
+/public/products/

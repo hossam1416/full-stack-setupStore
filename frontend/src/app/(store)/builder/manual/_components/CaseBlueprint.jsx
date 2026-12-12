@@ -1,12 +1,15 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box } from "@mui/material";
 import { FONTS } from "@/theme/theme";
 
 // Colors from the theme, so the drawing follows light / dark mode
 const LINE = "var(--mui-palette-divider)";
-const BLUE = "var(--mui-palette-primary-main)";
+const ACCENT = "var(--mui-palette-primary-main)";
+const GREEN = "var(--mui-palette-success-main)";
+const RED = "var(--mui-palette-error-main)";
 const TINT = "rgba(var(--mui-palette-primary-mainChannel) / 0.08)";
 const MUTED = "var(--mui-palette-text-secondary)";
 
@@ -68,84 +71,158 @@ const LABELS = {
 };
 
 const spec = (product, name) => product?.specs?.[name];
+const hasRgb = (product) => String(spec(product, "RGB")).toLowerCase() === "yes";
 
-// The drawing. A chosen part drops into place; while a card is dragged, its spot lights up.
+// How each part comes in when it's chosen, like putting it in a real case:
+// the board slides onto its standoffs, the CPU drops into the socket, the RAM is pushed
+// down into its slots, the graphics card slides in from the back...
+const ENTER = {
+  case: { opacity: 0, scale: 0.96 },
+  psu: { opacity: 0, x: -24 },
+  motherboard: { opacity: 0, x: -16 },
+  cooler: { opacity: 0, y: -18 },
+  cpu: { opacity: 0, y: -14 },
+  ram: { opacity: 0, y: -22 },
+  storage: { opacity: 0, x: 16 },
+  gpu: { opacity: 0, x: -30 },
+};
+
+// RGB lighting cycles through these colors (only for parts whose "RGB" spec is Yes)
+const RGB_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#8b5cf6", "#ec4899", "#ef4444"];
+
+// "off" | "on" | "failed", shared with every part (the fans read it to spin)
+const PowerContext = createContext("off");
+
+// The drawing. A chosen part slides into place; while a card is dragged, its spot lights up.
 // Clicking a part opens that slot.
-export default function CaseBlueprint({ parts, draggingSlot, onPickSlot }) {
+// power "on": every fan spins, RGB parts light up and arrows show the air going
+// from the front fans to the back. "failed": the case flashes red.
+export default function CaseBlueprint({ parts, power = "off", draggingSlot, onPickSlot }) {
   const reduceMotion = useReducedMotion();
 
   return (
-    <Box
-      component="svg"
-      viewBox="0 0 320 360"
-      role="img"
-      aria-label="Your build, drawn as a PC"
-      sx={{ display: "block", width: "100%", height: "auto", maxHeight: 300 }}
-    >
-      <defs>
-        <pattern id="bp-grid" width="16" height="16" patternUnits="userSpaceOnUse">
-          <path d="M 16 0 L 0 0 0 16" fill="none" stroke={LINE} strokeWidth="0.5" />
-        </pattern>
-      </defs>
-      <rect width="320" height="360" fill="url(#bp-grid)" />
+    <PowerContext.Provider value={power}>
+      <Box
+        component="svg"
+        viewBox="0 0 320 360"
+        role="img"
+        aria-label={`Your build, drawn as a PC${power === "on" ? ", running" : ""}`}
+        sx={{ display: "block", width: "100%", height: "auto", maxHeight: 260 }}
+      >
+        {Object.entries(PARTS).map(([slot, part]) => {
+          const product = parts[slot];
+          const target = draggingSlot === slot;
+          const Draw = part.draw;
+          const [lx, ly] = part.label;
+          const detail = product && detailFor(slot, product);
 
-      {Object.entries(PARTS).map(([slot, part]) => {
-        const product = parts[slot];
-        const target = draggingSlot === slot;
-        const Draw = part.draw;
-        const [lx, ly] = part.label;
-        const detail = product && detailFor(slot, product);
-
-        return (
-          <g
-            key={slot}
-            onClick={() => onPickSlot(slot)}
-            style={{ cursor: "pointer" }}
-            aria-label={`${LABELS[slot]}${product ? `: ${product.name}` : ": empty"}`}
-          >
-            {/* empty spot: dashed outline (blue while a matching card is dragged) */}
-            {!product && (
-              <g
-                fill={target ? TINT : "transparent"}
-                stroke={target ? BLUE : LINE}
-                strokeWidth="1"
-                strokeDasharray="3 3"
-              >
-                {part.ghost()}
-              </g>
-            )}
-
-            {/* the part itself, dropping into place when it's chosen or changed */}
-            <AnimatePresence>
-              {product && (
-                <motion.g
-                  key={product._id}
-                  initial={reduceMotion ? false : { opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.45, ease: "easeOut" }}
-                  stroke={BLUE}
-                  strokeWidth="1.2"
-                  fill="none"
-                >
-                  <Draw product={product} />
-                </motion.g>
-              )}
-            </AnimatePresence>
-
-            <text
-              x={lx}
-              y={ly}
-              fill={product || target ? BLUE : MUTED}
-              style={{ fontFamily: FONTS.mono, fontSize: 7.5, letterSpacing: "0.06em" }}
+          return (
+            <g
+              key={slot}
+              onClick={() => onPickSlot(slot)}
+              style={{ cursor: "pointer" }}
+              aria-label={`${LABELS[slot]}${product ? `: ${product.name}` : ": empty"}`}
             >
-              {LABELS[slot]}
-              {detail && ` · ${detail}`}
-            </text>
-          </g>
-        );
-      })}
-    </Box>
+              {/* empty spot: dashed outline (blue while a matching card is dragged) */}
+              {!product && (
+                <g
+                  fill={target ? TINT : "transparent"}
+                  stroke={target ? ACCENT : LINE}
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                >
+                  {part.ghost()}
+                </g>
+              )}
+
+              {/* the part itself, dropping into place when it's chosen or changed */}
+              <AnimatePresence>
+                {product && (
+                  <motion.g
+                    key={product._id}
+                    initial={reduceMotion ? false : ENTER[slot]}
+                    animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.45, ease: "easeOut" }}
+                    stroke={ACCENT}
+                    strokeWidth="1.2"
+                    fill="none"
+                  >
+                    <Draw product={product} />
+                  </motion.g>
+                )}
+              </AnimatePresence>
+
+              <text
+                x={lx}
+                y={ly}
+                fill={product || target ? ACCENT : MUTED}
+                style={{ fontFamily: FONTS.mono, fontSize: 7.5, letterSpacing: "0.06em" }}
+              >
+                {LABELS[slot]}
+                {detail && ` · ${detail}`}
+              </text>
+            </g>
+          );
+        })}
+
+        {power === "on" && parts.case && !reduceMotion && <Airflow />}
+        {power === "failed" && <FailFlash />}
+      </Box>
+    </PowerContext.Provider>
+  );
+}
+
+// Arrows moving from the front intake fans (right) to the rear exhaust (left)
+function Airflow() {
+  return (
+    <g stroke={ACCENT} strokeWidth="1.2" fill="none" pointerEvents="none">
+      {[60, 130, 230].map((y, i) => (
+        <motion.path
+          key={y}
+          d={`M 0 ${y - 4} L -5 ${y} L 0 ${y + 4}`}
+          initial={{ x: 250, opacity: 0 }}
+          animate={{ x: [250, 40], opacity: [0, 0.8, 0.8, 0] }}
+          transition={{ duration: 2.4, repeat: Infinity, ease: "linear", delay: i * 0.6 }}
+        />
+      ))}
+    </g>
+  );
+}
+
+// The PC refused to start: the outline blinks red twice
+function FailFlash() {
+  return (
+    <motion.rect
+      x="4"
+      y="4"
+      width="312"
+      height="352"
+      rx="9"
+      fill="rgba(var(--mui-palette-error-mainChannel) / 0.06)"
+      stroke={RED}
+      strokeWidth="2"
+      pointerEvents="none"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 1, 0.2, 1, 0.6] }}
+      transition={{ duration: 1 }}
+    />
+  );
+}
+
+// A thin strip of light that cycles through the RGB colors while the PC is on
+function RgbStrip(props) {
+  const power = useContext(PowerContext);
+  const reduceMotion = useReducedMotion();
+  if (power !== "on") return null;
+
+  return (
+    <motion.rect
+      {...props}
+      stroke="none"
+      animate={reduceMotion ? { fill: RGB_COLORS[0] } : { fill: RGB_COLORS }}
+      transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
+    />
   );
 }
 
@@ -176,8 +253,12 @@ function detailFor(slot, product) {
 // ---- The parts ----
 // Each one draws with the stroke of its <motion.g>; fill={TINT} marks the main body.
 
-// A fan seen from the front: ring, hub and curved blades
+// A fan seen from the front: ring, hub and curved blades. It spins while the PC is on.
 function Fan({ cx, cy, r }) {
+  const power = useContext(PowerContext);
+  const reduceMotion = useReducedMotion();
+  const spin = power === "on" && !reduceMotion;
+
   const point = (deg, dist) => {
     const a = (deg * Math.PI) / 180;
     return `${cx + Math.cos(a) * r * dist} ${cy + Math.sin(a) * r * dist}`;
@@ -185,19 +266,29 @@ function Fan({ cx, cy, r }) {
   return (
     <g>
       <circle cx={cx} cy={cy} r={r} />
-      <circle cx={cx} cy={cy} r={r * 0.25} fill={TINT} />
-      {[0, 72, 144, 216, 288].map((deg) => (
-        <path
-          key={deg}
-          d={`M ${point(deg, 0.3)} Q ${point(deg, 0.8)} ${point(deg + 40, 0.85)}`}
-          strokeWidth="0.8"
-        />
-      ))}
+      {/* the blades turn around the fan's center (the ring makes the group's box centered) */}
+      <motion.g
+        animate={{ rotate: spin ? 360 : 0 }}
+        transition={spin ? { duration: 0.8, repeat: Infinity, ease: "linear" } : { duration: 0 }}
+      >
+        <circle cx={cx} cy={cy} r={r} stroke="none" fill="none" />
+        <circle cx={cx} cy={cy} r={r * 0.25} fill={TINT} />
+        {[0, 72, 144, 216, 288].map((deg) => (
+          <path
+            key={deg}
+            d={`M ${point(deg, 0.3)} Q ${point(deg, 0.8)} ${point(deg + 40, 0.85)}`}
+            strokeWidth="0.8"
+          />
+        ))}
+      </motion.g>
     </g>
   );
 }
 
-function Case() {
+function Case({ product }) {
+  const power = useContext(PowerContext);
+  const led = power === "on" ? GREEN : power === "failed" ? RED : "transparent";
+
   return (
     <g>
       <rect x="6" y="6" width="308" height="348" rx="8" strokeWidth="1.6" />
@@ -208,6 +299,9 @@ function Case() {
       {[70, 140, 210].map((y) => (
         <Fan key={y} cx={268} cy={y} r={16} />
       ))}
+      {/* power LED on the front panel, and the RGB strip when the case has it */}
+      <circle cx="297" cy="24" r="3" fill={led} />
+      {hasRgb(product) && <RgbStrip x="290" y="40" width="3" height="290" rx="1.5" />}
       {/* rear exhaust fan */}
       <Fan cx={22} cy={40} r={10} />
       {/* PSU shroud */}
@@ -239,7 +333,7 @@ function Psu({ product }) {
         x="92"
         y="341"
         stroke="none"
-        fill={BLUE}
+        fill={ACCENT}
         style={{ fontFamily: FONTS.mono, fontSize: 6.5 }}
       >
         {spec(product, "Efficiency") ?? ""}
@@ -314,7 +408,7 @@ function Cpu() {
       <rect x="98" y="72" width="32" height="32" rx="2" fill={TINT} />
       <rect x="104" y="78" width="20" height="20" rx="1" strokeWidth="0.7" />
       {/* the gold triangle that shows how the CPU goes in */}
-      <path d="M 99 101 L 103 101 L 99 97 Z" fill={BLUE} stroke="none" />
+      <path d="M 99 101 L 103 101 L 99 97 Z" fill={ACCENT} stroke="none" />
     </g>
   );
 }
@@ -328,6 +422,7 @@ function Ram({ product }) {
         <g key={i}>
           <rect x={175 + i * 9} y="34" width="7" height="90" rx="1" fill={TINT} />
           <rect x={175 + i * 9} y="34" width="7" height="12" rx="1" />
+          {hasRgb(product) && <RgbStrip x={176 + i * 9} y="35" width="5" height="3" />}
         </g>
       ))}
     </g>
@@ -361,6 +456,7 @@ function Gpu({ product }) {
       {Array.from({ length: fans }, (_, i) => (
         <Fan key={i} cx={22 + gap * i + gap / 2} cy={169} r={13} />
       ))}
+      {hasRgb(product) && <RgbStrip x="30" y="153" width={width - 16} height="2" />}
       {/* PCIe connector and power plug */}
       <rect x="56" y="186" width="80" height="4" />
       <rect x={22 + width - 30} y="146" width="16" height="6" rx="1" />

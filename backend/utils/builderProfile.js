@@ -1,11 +1,20 @@
-// Turns the wizard answers into a "profile": what the recommendation engine
-// should optimize for (weights), the minimum specs, hard requirements and preferences.
+// Turns the wizard answers into a "profile": what the build must reach and how much
+// each part matters. The recommendation engine (recommender.js) works from it.
+//
+//   targets:    the speed the user needs, as fixed numbers on the benchmark scales of
+//               builderSpecs.js. { gpu: 15500, cpuGaming: 62, cpuMulti: 10000 } means
+//               "a 1440p / High gaming PC". 0 = this speed doesn't matter.
+//   importance: how much each of the three counts in the build's score (adds up to 1)
+//   over:       how much going ABOVE a target is still worth (0 = nothing: a web developer
+//               gains nothing from a faster graphics card; a gamer gains more FPS)
+//   min / require / prefer: minimum specs, hard requirements, soft preferences
 //
 // How it works:
 //   1. validateAnswers() keeps only valid answers to questions that were actually shown.
 //   2. The profile starts from the base of the chosen usage (BASE).
-//   3. Every answer applies an "effect" from the tables below.
-//   4. finalize() resolves conflicts and clamps the numbers.
+//   3. Every answer applies an "effect" from the tables below: targets and minimums only
+//      go up (the most demanding answer wins), importance adds up.
+//   4. finalize: the importance is scaled to add up to 1, the minimums are clamped.
 //
 // To make recommendations more accurate, tune the numbers in the tables.
 
@@ -14,36 +23,21 @@ import { httpError } from "./httpError.js";
 
 // ---- Tables ----
 
-// Starting point per usage. gpu = share of performance weight given to the GPU.
-const BASE = {
-  gaming: {
-    gpu: 0.65,
-    cpuFocus: "single",
-    min: { ramGB: 16, vramGB: 8, cores: 6, storageGB: 1000 },
-    require: { gpu: true },
-  },
-  creative: {
-    gpu: 0.45,
-    cpuFocus: "multi",
-    min: { ramGB: 32, vramGB: 8, cores: 8, storageGB: 1000 },
-    require: { gpu: true },
-  },
-  work: {
-    gpu: 0.15,
-    cpuFocus: "balanced",
-    min: { ramGB: 16, cores: 4, storageGB: 512 },
-    require: { gpu: false }, // integrated graphics is enough
-  },
-  ai: {
-    gpu: 0.8,
-    cpuFocus: "multi",
-    min: { ramGB: 32, vramGB: 12, cores: 8, storageGB: 1000 },
-    require: { gpu: true, nvidia: true },
-    notes: ["AI frameworks run best on NVIDIA GPUs (CUDA)"],
-  },
+// GPU speed needed per monitor resolution and graphics settings (Time Spy graphics scale).
+// For reference: RTX 4060 10,600 · RTX 4070 SUPER 20,500 · RTX 4080 SUPER 28,500
+const GPU_TARGET = {
+  "1080p": { low: 6000, high: 9500, ultra: 12500 },
+  "1440p": { low: 10000, high: 15500, ultra: 20000 },
+  "4k": { low: 17000, high: 25000, ultra: 31000 },
 };
 
-// load: which part the game stresses. level: 1 light, 2 medium, 3 heavy
+// VRAM games use at each resolution (textures grow with the screen)
+const VRAM_BY_RESOLUTION = { "1080p": 8, "1440p": 12, "4k": 16 };
+
+// CPU gaming speed needed per monitor refresh rate (Ryzen 7 9800X3D = 100)
+const CPU_GAMING_TARGET = { 60: 45, 144: 62, 240: 78, unsure: 60 };
+
+// load: which part the game stresses. level: 1 light (esports), 2 medium, 3 heavy
 const GAMES = {
   valorant: { load: "cpu", level: 1 },
   cs2: { load: "cpu", level: 1 },
@@ -59,73 +53,129 @@ const GAMES = {
   flight_sim: { load: "cpu", level: 3, min: { vramGB: 12 } },
 };
 
-// Minimum GPU score (0-100, relative to the strongest GPU in the store) per game level
-const GPU_SCORE_BY_LEVEL = { 1: 20, 2: 35, 3: 50 };
+// The heaviest game scales the GPU target: esports games run on much less
+const GAME_LEVEL_GPU = { 1: 0.6, 2: 0.9, 3: 1.1 };
+
+// Starting point per usage
+const BASE = {
+  gaming: {
+    label: "gaming",
+    targets: { gpu: 0, cpuGaming: 0, cpuMulti: 9000 }, // gpu and cpuGaming come from the answers
+    importance: { gpu: 0.65, cpuGaming: 0.3, cpuMulti: 0.05 },
+    over: { gpu: 0.35, cpuGaming: 0.15, cpuMulti: 0 },
+    // recent games stutter on 4 cores, whatever their clock speed
+    min: { ramGB: 16, vramGB: 8, cores: 6, storageGB: 1000 },
+    require: { gpu: true },
+  },
+  creative: {
+    label: "content creation",
+    targets: { gpu: 9000, cpuGaming: 55, cpuMulti: 18000 },
+    importance: { gpu: 0.3, cpuGaming: 0.2, cpuMulti: 0.5 },
+    over: { gpu: 0.2, cpuGaming: 0.05, cpuMulti: 0.25 },
+    min: { ramGB: 32, vramGB: 8, cores: 8, storageGB: 1000 },
+    require: { gpu: true },
+  },
+  work: {
+    label: "programming and work",
+    targets: { gpu: 0, cpuGaming: 45, cpuMulti: 8000 },
+    importance: { gpu: 0, cpuGaming: 0.45, cpuMulti: 0.55 },
+    over: { gpu: 0, cpuGaming: 0.05, cpuMulti: 0.15 },
+    min: { ramGB: 16, storageGB: 512 },
+    require: { gpu: false }, // integrated graphics is enough
+  },
+  ai: {
+    label: "AI and data science",
+    targets: { gpu: 12000, cpuGaming: 0, cpuMulti: 14000 },
+    importance: { gpu: 0.8, cpuGaming: 0, cpuMulti: 0.2 },
+    over: { gpu: 0.3, cpuGaming: 0, cpuMulti: 0.05 },
+    min: { ramGB: 32, vramGB: 12, storageGB: 1000 },
+    require: { gpu: true, nvidia: true },
+    notes: ["AI frameworks run best on NVIDIA GPUs (CUDA)"],
+  },
+};
 
 // What each answer changes (every field is optional):
-//   gpu:       +/- change of the GPU weight
-//   setGpu:    GPU weight for this kind of work (the highest one wins)
-//   cpuFocus:  "single" | "multi"  (both voted = "balanced")
-//   min:       minimum values, the highest one wins (VRAM is always an absolute
-//              minimum: the biggest consumer cards have 24GB)
+//   target:     raises the targets          importance: adds to the importance
+//   over:       raises the value of going above the targets
+//   overCap:    lowers it (CPU rendering: a faster graphics card is worth almost nothing)
+//   min:        minimum specs (the highest one wins)
 //   storageAdd, ramMultiplier: applied after all minimums
 //   require / prefer: hard requirements / soft preferences
-//   note:      reason shown to the user
+//   note:       reason shown to the user
 const EFFECTS = {
-  resolution: {
-    "1080p": { gpu: -0.05 },
-    "1440p": { gpu: 0.05, min: { vramGB: 12 } },
-    "4k": { gpu: 0.15, min: { vramGB: 16, gpuScore: 65 } },
-  },
-  refresh_rate: {
-    60: { gpu: 0.05 },
-    240: { gpu: -0.1, cpuFocus: "single", note: "High refresh rates need a fast CPU" },
-  },
-  graphics: {
-    low: { gpu: -0.1 },
-    ultra: { gpu: 0.1, min: { vramGB: 12 } },
-  },
   ray_tracing: {
-    yes: { gpu: 0.05, prefer: { nvidia: true }, note: "NVIDIA cards are stronger in ray tracing" },
+    yes: { gpuScale: 1.2, prefer: { nvidia: true }, note: "NVIDIA cards are stronger in ray tracing" },
   },
   vr: {
-    yes: { min: { gpuScore: 45 }, note: "VR needs a strong graphics card" },
+    yes: { target: { gpu: 15000 }, note: "VR needs a strong graphics card" },
   },
   streaming: {
     yes: {
-      min: { cores: 8, ramGB: 32 },
+      target: { cpuMulti: 15000 },
+      importance: { cpuMulti: 0.15 },
+      min: { ramGB: 32 },
       prefer: { nvidia: true },
       note: "Streaming needs extra CPU cores; NVIDIA's NVENC encoder helps too",
     },
   },
 
   creative_type: {
-    video: { cpuFocus: "multi", min: { ramGB: 32 }, prefer: { nvme: true } },
-    "3d": {}, // depends on render_engine
-    design: { setGpu: 0.25 },
-    motion: { setGpu: 0.35, min: { ramGB: 32 } },
-    audio: { setGpu: 0.1, cpuFocus: "single", prefer: { quiet: true } },
+    video: {
+      target: { cpuMulti: 20000, gpu: 10000 },
+      importance: { cpuMulti: 0.2 },
+      min: { ramGB: 32 },
+      prefer: { nvme: true },
+    },
+    "3d": { importance: { gpu: 0.1 } }, // the rest depends on render_engine
+    design: { target: { cpuGaming: 60, cpuMulti: 12000 }, importance: { cpuGaming: 0.2 } },
+    motion: { target: { cpuMulti: 22000, gpu: 12000 }, min: { ramGB: 32 } },
+    audio: {
+      target: { cpuGaming: 60 },
+      importance: { cpuGaming: 0.3 },
+      prefer: { quiet: true },
+    },
   },
   creative_apps: {
-    davinci: { gpu: 0.1, note: "DaVinci Resolve uses the GPU heavily" },
-    after_effects: { min: { ramGB: 32 }, note: "After Effects needs a lot of RAM" },
+    premiere: { target: { cpuMulti: 20000, gpu: 9000 } },
+    davinci: {
+      target: { gpu: 14000 },
+      importance: { gpu: 0.2 },
+      note: "DaVinci Resolve uses the GPU heavily",
+    },
+    after_effects: {
+      target: { cpuGaming: 62 },
+      min: { ramGB: 32 },
+      note: "After Effects needs a lot of RAM and a fast single core",
+    },
     blender: {
+      target: { gpu: 14000 },
       require: { nvidia: true },
       note: "Blender renders much faster on NVIDIA (CUDA / OptiX)",
     },
-    maya: { cpuFocus: "multi", min: { cores: 12 } },
-    cinema4d: { cpuFocus: "multi", min: { cores: 12 } },
-    unreal: { gpu: 0.15, min: { vramGB: 12, ramGB: 32 } },
-    fl_studio: { cpuFocus: "single" },
-    ableton: { cpuFocus: "single" },
+    maya: { target: { cpuMulti: 30000 }, importance: { cpuMulti: 0.1 } },
+    cinema4d: { target: { cpuMulti: 30000 }, importance: { cpuMulti: 0.1 } },
+    unreal: { target: { gpu: 17000 }, importance: { gpu: 0.2 }, min: { vramGB: 12, ramGB: 32 } },
+    photoshop: { target: { cpuGaming: 60 }, min: { ramGB: 32 } },
+    illustrator: { target: { cpuGaming: 55 } },
+    fl_studio: { target: { cpuGaming: 62 }, importance: { cpuGaming: 0.2 } },
+    ableton: { target: { cpuGaming: 62 }, importance: { cpuGaming: 0.2 } },
   },
   video_resolution: {
-    "4k": { min: { storageGB: 2000 } },
-    "6k": { min: { ramGB: 64, vramGB: 12, storageGB: 2000 } },
+    "4k": { target: { cpuMulti: 24000, gpu: 13000 }, min: { storageGB: 2000 } },
+    "6k": {
+      target: { cpuMulti: 30000, gpu: 18000 },
+      min: { ramGB: 64, vramGB: 12, storageGB: 2000 },
+    },
   },
   render_engine: {
-    gpu: { setGpu: 0.7, min: { vramGB: 12 } },
-    cpu: { setGpu: 0.25, min: { cores: 12 } },
+    gpu: { target: { gpu: 20000 }, importance: { gpu: 0.5 }, min: { vramGB: 12 } },
+    // Render time falls with every extra core: more CPU is always worth it here
+    cpu: {
+      target: { cpuMulti: 35000 },
+      importance: { cpuMulti: 0.5, gpu: -0.15 },
+      over: { cpuMulti: 0.6 },
+      overCap: { gpu: 0.05 },
+    },
   },
   project_size: {
     large: { ramMultiplier: 2, storageAdd: 1000 },
@@ -133,17 +183,32 @@ const EFFECTS = {
 
   work_type: {
     office: {},
-    web: { min: { cores: 6 } },
-    mobile: { min: { ramGB: 32, cores: 8 } },
-    gamedev: { setGpu: 0.45, min: { ramGB: 32 }, require: { gpu: true } },
-    devops: { min: { cores: 8, ramGB: 32 } },
+    web: { target: { cpuMulti: 14000, cpuGaming: 55 } },
+    mobile: { target: { cpuMulti: 18000 }, min: { ramGB: 32 } },
+    gamedev: {
+      target: { gpu: 12000, cpuMulti: 20000 },
+      importance: { gpu: 0.4 },
+      over: { gpu: 0.1 },
+      min: { ramGB: 32 },
+      require: { gpu: true },
+    },
+    devops: { target: { cpuMulti: 20000 }, min: { ramGB: 32 } },
   },
   heavy_compile: {
-    yes: { cpuFocus: "multi", min: { cores: 12 }, note: "Compiling scales with CPU cores" },
+    yes: {
+      target: { cpuMulti: 28000 },
+      importance: { cpuMulti: 0.3 },
+      min: { ramGB: 32 },
+      note: "Compiling scales with CPU cores",
+    },
   },
   containers: {
     few: { min: { ramGB: 32 } },
-    many: { min: { ramGB: 64, cores: 12 }, note: "Many containers or VMs need lots of RAM" },
+    many: {
+      target: { cpuMulti: 24000 },
+      min: { ramGB: 64 },
+      note: "Many containers or VMs need lots of RAM",
+    },
   },
   emulators: {
     yes: { min: { ramGB: 32 } },
@@ -151,6 +216,7 @@ const EFFECTS = {
   monitors: {
     2: { min: { displayOutputs: 2 } },
     3: {
+      target: { gpu: 4000 },
       min: { displayOutputs: 3 },
       require: { gpu: true },
       note: "3 or more monitors need a dedicated graphics card",
@@ -158,14 +224,19 @@ const EFFECTS = {
   },
 
   ai_task: {
-    inference: {},
-    training: { min: { vramGB: 16, cores: 8 } },
-    data_science: { setGpu: 0.5, cpuFocus: "multi", min: { ramGB: 64 } },
+    inference: { target: { gpu: 12000 } },
+    training: { target: { gpu: 20000, cpuMulti: 18000 }, min: { vramGB: 16 } },
+    data_science: {
+      target: { cpuMulti: 22000 },
+      importance: { cpuMulti: 0.3 },
+      min: { ramGB: 64 },
+    },
   },
   model_size: {
     small: { min: { vramGB: 8 } },
-    medium: { min: { vramGB: 16 } },
+    medium: { target: { gpu: 18000 }, min: { vramGB: 16 } },
     large: {
+      target: { gpu: 25000 },
       min: { vramGB: 24, ramGB: 64 },
       note: "70B+ models need quantization on one GPU: we pick the most VRAM available",
     },
@@ -175,15 +246,27 @@ const EFFECTS = {
   },
 
   side_gaming: {
-    light: { require: { gpu: true }, min: { gpuScore: 20 } },
-    heavy: { gpu: 0.2, require: { gpu: true }, min: { gpuScore: 50 } },
+    light: {
+      target: { gpu: 7000, cpuGaming: 50 },
+      importance: { gpu: 0.15, cpuGaming: 0.1 },
+      require: { gpu: true },
+    },
+    heavy: {
+      target: { gpu: 15500, cpuGaming: 65 },
+      importance: { gpu: 0.35, cpuGaming: 0.15 },
+      over: { gpu: 0.2 },
+      require: { gpu: true },
+    },
   },
 
   quiet: {
     yes: { prefer: { quiet: true } },
   },
   upgrade: {
-    yes: { prefer: { newPlatform: true }, note: "We prefer newer platforms (AM5 / LGA1851, DDR5) for upgrades" },
+    yes: {
+      prefer: { newPlatform: true },
+      note: "We prefer newer platforms (AM5 / LGA1851, DDR5) for upgrades",
+    },
   },
   wifi: {
     yes: { require: { wifi: true } },
@@ -199,6 +282,9 @@ const TIERS = {
   slight: { budget: 0.85, best: 1, premium: 1.1 },
   flexible: { budget: 0.85, best: 1, premium: 1.2 },
 };
+
+const RESOLUTION_LABEL = { "1080p": "1080p", "1440p": "1440p", "4k": "4K" };
+const GRAPHICS_LABEL = { low: "Low", high: "High", ultra: "Ultra" };
 
 // ---- Validation ----
 
@@ -286,27 +372,61 @@ export const validateAnswers = (raw) => {
 
 // ---- Profile ----
 
-const raiseMin = (min, values = {}) => {
+const METRICS = ["gpu", "cpuGaming", "cpuMulti"];
+
+const raise = (object, values = {}) => {
   for (const [key, value] of Object.entries(values)) {
-    min[key] = Math.max(min[key] ?? 0, value);
+    object[key] = Math.max(object[key] ?? 0, value);
   }
 };
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
+// Gaming: the GPU target from resolution x settings x the heaviest game,
+// the CPU target from the refresh rate (+ CPU-heavy games)
+function gamingTargets(answers) {
+  const resolution = GPU_TARGET[answers.resolution] ? answers.resolution : "1080p";
+  const graphics = GPU_TARGET[resolution][answers.graphics] ? answers.graphics : "high";
+  let gpu = GPU_TARGET[resolution][graphics];
+  let cpuGaming = CPU_GAMING_TARGET[answers.refresh_rate] ?? CPU_GAMING_TARGET.unsure;
+  // High refresh rates and esports games lean on the CPU: it counts more in the score
+  let cpuImportance = answers.refresh_rate === "240" ? 0.15 : 0;
+
+  const games = (answers.games ?? []).map((g) => GAMES[g]).filter(Boolean);
+  if (games.length) {
+    gpu *= GAME_LEVEL_GPU[Math.max(...games.map((g) => g.level))];
+    const cpuHeavy = games.filter((g) => g.load === "cpu").length > games.length / 2;
+    if (cpuHeavy) {
+      cpuGaming += 5;
+      cpuImportance += 0.2;
+    }
+    if (games.some((g) => g.load === "cpu" && g.level === 3)) cpuGaming += 8; // flight sim
+  }
+  if (answers.refresh_rate === "60") gpu *= 0.85;
+
+  return {
+    targets: { gpu: Math.round(gpu), cpuGaming: Math.min(cpuGaming, 95) },
+    cpuImportance,
+    // Low settings use smaller textures: 8GB still works at 1440p
+    vramGB: graphics === "low" ? 8 : VRAM_BY_RESOLUTION[resolution],
+    goal: `${RESOLUTION_LABEL[resolution]} · ${GRAPHICS_LABEL[graphics]} settings`,
+  };
+}
+
 export const buildProfile = (rawAnswers) => {
   const answers = validateAnswers(rawAnswers);
   const base = BASE[answers.usage];
 
-  // Collected while applying effects, resolved in the end
-  let gpuWeight = base.gpu;
-  const gpuSets = [];
-  const focusVotes = new Set();
+  const targets = { ...base.targets };
+  const importance = { ...base.importance };
+  const over = { ...base.over };
+  let gpuScale = 1;
   let storageAdd = 0;
   let ramMultiplier = 1;
 
   const profile = {
     budget: answers.budget,
+    goal: base.label,
     min: { ...base.min },
     require: { ...base.require },
     prefer: {},
@@ -315,37 +435,34 @@ export const buildProfile = (rawAnswers) => {
     notes: [...(base.notes ?? [])],
   };
 
-  const apply = (effect) => {
-    if (!effect) return;
-    if (effect.gpu) gpuWeight += effect.gpu;
-    if (effect.setGpu !== undefined) gpuSets.push(effect.setGpu);
-    if (effect.cpuFocus) focusVotes.add(effect.cpuFocus);
-    if (effect.storageAdd) storageAdd += effect.storageAdd;
-    if (effect.ramMultiplier) ramMultiplier = Math.max(ramMultiplier, effect.ramMultiplier);
-    raiseMin(profile.min, effect.min);
-    Object.assign(profile.require, effect.require);
-    Object.assign(profile.prefer, effect.prefer);
-    if (effect.note && !profile.notes.includes(effect.note)) {
-      profile.notes.push(effect.note);
-    }
-  };
-
-  // Games: what most of them stress decides the CPU/GPU balance,
-  // the heaviest one decides the minimum GPU
-  const games = (answers.games ?? []).map((g) => GAMES[g]).filter(Boolean);
-  if (games.length) {
-    const cpuGames = games.filter((g) => g.load === "cpu").length;
-    const gpuGames = games.filter((g) => g.load === "gpu").length;
-
-    if (cpuGames > gpuGames) apply({ gpu: -0.1, cpuFocus: "single" });
-    if (gpuGames > cpuGames) apply({ gpu: 0.1 });
-
-    const heaviest = Math.max(...games.map((g) => g.level));
-    apply({ min: { gpuScore: GPU_SCORE_BY_LEVEL[heaviest] } });
-    games.forEach((g) => apply({ min: g.min }));
+  if (answers.usage === "gaming") {
+    const gaming = gamingTargets(answers);
+    raise(targets, gaming.targets);
+    profile.goal = gaming.goal;
+    importance.cpuGaming += gaming.cpuImportance;
+    raise(profile.min, { vramGB: gaming.vramGB });
+    (answers.games ?? []).forEach((g) => raise(profile.min, GAMES[g]?.min));
   }
 
-  // Every other answer: look its effect up in the table
+  const overCaps = {};
+  const apply = (effect) => {
+    if (!effect) return;
+    raise(targets, effect.target);
+    raise(over, effect.over);
+    for (const [key, value] of Object.entries(effect.overCap ?? {})) {
+      overCaps[key] = Math.min(overCaps[key] ?? Infinity, value);
+    }
+    for (const [key, value] of Object.entries(effect.importance ?? {})) importance[key] += value;
+    if (effect.gpuScale) gpuScale = Math.max(gpuScale, effect.gpuScale);
+    if (effect.storageAdd) storageAdd += effect.storageAdd;
+    if (effect.ramMultiplier) ramMultiplier = Math.max(ramMultiplier, effect.ramMultiplier);
+    raise(profile.min, effect.min);
+    Object.assign(profile.require, effect.require);
+    Object.assign(profile.prefer, effect.prefer);
+    if (effect.note && !profile.notes.includes(effect.note)) profile.notes.push(effect.note);
+  };
+
+  // Every answer: look its effect up in the table
   for (const [questionId, value] of Object.entries(answers)) {
     const table = EFFECTS[questionId];
     if (!table) continue;
@@ -354,18 +471,22 @@ export const buildProfile = (rawAnswers) => {
 
   // Storage answer ("unsure" keeps the usage default)
   if (answers.storage && answers.storage !== "unsure") {
-    raiseMin(profile.min, { storageGB: Number(answers.storage) });
+    raise(profile.min, { storageGB: Number(answers.storage) });
   }
 
   // --- Resolve ---
 
-  // The most demanding kind of work sets the base GPU weight, then the +/- changes apply
-  if (gpuSets.length) gpuWeight += Math.max(...gpuSets) - base.gpu;
-  gpuWeight = Math.min(Math.max(gpuWeight, 0.1), 0.9);
-  profile.weights = { cpu: round2(1 - gpuWeight), gpu: round2(gpuWeight) };
+  targets.gpu = Math.round(targets.gpu * gpuScale);
+  for (const [key, cap] of Object.entries(overCaps)) over[key] = Math.min(over[key], cap);
 
-  profile.cpuFocus =
-    focusVotes.size === 2 ? "balanced" : ([...focusVotes][0] ?? base.cpuFocus);
+  // A speed with no target doesn't count; the rest is scaled to add up to 1
+  for (const key of METRICS) if (!targets[key]) importance[key] = 0;
+  const sum = METRICS.reduce((s, key) => s + importance[key], 0) || 1;
+  for (const key of METRICS) importance[key] = round2(importance[key] / sum);
+
+  profile.targets = targets;
+  profile.importance = importance;
+  profile.over = over;
 
   profile.min.storageGB = (profile.min.storageGB ?? 0) + storageAdd;
   profile.min.ramGB = Math.min(profile.min.ramGB * ramMultiplier, 128);

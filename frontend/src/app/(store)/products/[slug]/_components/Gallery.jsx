@@ -4,9 +4,10 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Box, ButtonBase } from "@mui/material";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
+import { productPhoto } from "@/theme/patterns";
 
 // The product photos: a big one, and thumbnails under it when there are several.
-// Switching photo cross-fades. No photos -> the category icon on the blueprint grid.
+// Switching photo cross-fades. No photos -> the category icon.
 export default function Gallery({ images, name, category }) {
   const [current, setCurrent] = useState(0);
   const src = images[current];
@@ -21,7 +22,8 @@ export default function Gallery({ images, name, category }) {
           borderColor: "divider",
           borderRadius: 1,
           overflow: "hidden",
-          bgcolor: "background.paper",
+          // product photos are shot on white
+          bgcolor: images.length ? "#fff" : "background.paper",
         }}
       >
         {src ? (
@@ -67,12 +69,7 @@ export default function Gallery({ images, name, category }) {
                 "&:hover": { opacity: 1 },
               }}
             >
-              <Box
-                component="img"
-                src={image}
-                alt=""
-                sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
+              <Box component="img" src={image} alt="" sx={productPhoto(0.5)} />
             </ButtonBase>
           ))}
         </Box>

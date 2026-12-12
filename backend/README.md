@@ -167,6 +167,7 @@ served with `f_auto,q_auto` (lightest format per browser). Save it in `product.i
 | POST | `/` | `{ productId, quantity? }`: adds to the existing quantity |
 | PUT | `/` | `{ productId, quantity }`: sets the quantity |
 | DELETE | `/:productId` | removes one product |
+| DELETE | `/` | empties the cart |
 
 Quantities are checked against stock.
 
@@ -218,7 +219,9 @@ A product is only accepted in the slot of its category's `builderSlot`.
 **Compatibility checks**: CPU ↔ motherboard socket, RAM ↔ motherboard memory type,
 cooler ↔ CPU socket, cooler TDP ↔ CPU power, motherboard ↔ case form factor,
 GPU length ↔ case, air cooler height ↔ case, liquid radiator ↔ case,
-NVMe ↔ M.2 slot, graphics output (no GPU needs integrated graphics), PSU wattage.
+NVMe ↔ M.2 slot, graphics output (no GPU needs integrated graphics), PSU ↔ case size
+(ATX / SFX), PSU wattage. Power uses what the parts really draw at full load (a CPU's
+"Max Power"), and the recommended PSU is never below the GPU maker's "Recommended PSU".
 
 ```json
 { "overallCompatible": false, "estimatedPower": 540, "recommendedWattage": 750,
@@ -255,6 +258,10 @@ listed values; for multi answers any selected value counts). Questions with
 
 - Tiers: `budget` (clearly cheaper), `best` (within budget), `premium` (clearly stronger,
   slightly above budget; not offered when the budget is strict).
+- When `best` costs under 70% of the budget, a note explains the money left, and a `max`
+  tier is added (instead of `premium`): the most powerful build within the budget, with a
+  `summary` of what it adds over `best`. Only for uses where more power helps (not office
+  work) and when it is at least 15% stronger.
 - `missing` explains why nothing was found (no part matches, or budget too low).
 - `scoreSource`: `admin` (real benchmark) or `estimated` (from specs: less accurate).
 - Owned parts: the `owned_parts` question has `type: "parts"`; its answer maps a slot to a
@@ -265,8 +272,19 @@ listed values; for multi answers any selected value counts). Questions with
   not in the store is simply not sent: the engine picks one.
 
 How it works: answers → profile (`utils/builderProfile.js`: tune the tables there to change
-recommendations) → engine (`utils/recommender.js`): tries every CPU × GPU pair, builds the
-cheapest compatible platform around it, scores it, then spends leftover budget on upgrades.
+recommendations) → engine (`utils/recommender.js`).
+
+- The profile turns the answers into **targets** on fixed benchmark scales ("1440p / High
+  needs a GPU of 15,500", "240Hz needs a CPU gaming score of 78") and an **importance** for
+  each speed (GPU, CPU gaming, CPU multi-core).
+- The engine tries every CPU × GPU pair, builds the cheapest *sound* platform around it (a
+  board that can feed the CPU, a cooler for its real heat, an SSD to boot from, a PSU with
+  headroom in the right size) and scores how well the pair covers the targets. Going above a
+  target is worth little, so leftover money goes to balance (RAM, storage, PSU), not to a part
+  nobody needs. A CPU too slow for the graphics card costs points.
+- Each build returns `coverage` (% of each target reached), and a note says when the budget
+  falls short of the goal and what budget would reach it.
+- `tests/scenarios.test.js` checks the engine against expert expectations on the real catalog.
 
 #### Builder specs
 
@@ -275,19 +293,26 @@ linked to a slot (`utils/builderSpecs.js`), and their type cannot be changed.
 
 | Slot | Specs |
 |---|---|
-| cpu | Socket, Cores, Threads, Boost Clock (GHz), Power Consumption (W), Integrated Graphics, **Performance Score** |
-| gpu | Chipset, VRAM (GB), Boost Clock (MHz), Power Consumption (W), Length (mm), Display Outputs, **Performance Score**, Color, RGB |
-| motherboard | Socket, Memory Type, Form Factor, M2 Slots, WiFi |
+| cpu | Socket, Cores, Threads, Boost Clock (GHz), Power Consumption (W, TDP), Max Power (W, real full-load draw), Integrated Graphics, **Performance Score**, **Gaming Score** |
+| gpu | Chipset, VRAM (GB), Boost Clock (MHz), Power Consumption (W), Length (mm), Display Outputs, **Performance Score**, Recommended PSU (W), Color, RGB |
+| motherboard | Socket, Chipset, Memory Type, Form Factor, M2 Slots, WiFi |
 | ram | Type, Capacity (GB, whole kit), Speed (MHz), Color, RGB |
 | storage | Type, Interface, Capacity (GB), Read Speed (MB/s) |
-| psu | Wattage (W), Efficiency |
-| case | Supported Form Factors (list), Max GPU Length, Max Cooler Height, Max Radiator Size (mm), Color, RGB |
+| psu | Wattage (W), Form Factor (ATX / SFX), Efficiency |
+| case | Supported Form Factors (list), Max GPU Length, Max Cooler Height, PSU Form Factor (list), Max Radiator Size (mm), Color, RGB |
 | cooler | Type (Air / Liquid), Socket Support (list), Max TDP (W), Height (mm), Radiator Size (mm), Noise Level (dBA), Color, RGB |
 
-**Performance Score**: enter a real benchmark number (the same benchmark for every CPU,
-and the same one for every GPU, e.g. PassMark). Without it the score is estimated from the
-specs, which is rough, especially for GPUs. Products with neither a score nor the needed
-specs are never recommended.
+**Performance scores** are absolute, so the needs can be written as numbers:
+
+- CPU **Performance Score**: multi-core, Cinebench R23 multi-core points (Ryzen 9 9950X ≈ 42,000)
+- CPU **Gaming Score**: gaming speed, the Ryzen 7 9800X3D = 100
+- GPU **Performance Score**: gaming speed on a 3DMark Time Spy graphics scale (RTX 4060 ≈ 10,600)
+
+Without them the score is estimated from the specs (calibrated on the products that have a
+score), which is rough, especially for GPUs. Products with neither a score nor the needed
+specs are never recommended. Run `npm run seed -- --update` after a new builder spec is
+added: builder categories get the new specs and the seeded products get their values,
+without deleting anything (prices, stock and photos are kept).
 
 ## Project structure
 

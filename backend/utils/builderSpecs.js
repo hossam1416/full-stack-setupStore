@@ -9,6 +9,20 @@ const COLORS = ["Black", "White", "Other"];
 const SOCKETS = ["AM4", "AM5", "LGA1700", "LGA1851"];
 const MEMORY = ["DDR4", "DDR5"];
 const FORM_FACTORS = ["E-ATX", "ATX", "Micro-ATX", "Mini-ITX"];
+const PSU_FORM_FACTORS = ["ATX", "SFX"];
+// Entry chipsets (A520, A620, H610) are not paired with power-hungry CPUs (see recommender.js)
+const CHIPSETS = [
+  "A520", "B550", "X570",
+  "A620", "B650", "B650E", "X670E", "B850", "X870", "X870E",
+  "H610", "B760", "Z790",
+  "B860", "Z890",
+];
+
+// The scores are absolute, so a need can be written as a number ("1440p High needs 16,000"):
+//   CPU "Performance Score": multi-core, Cinebench R23 multi-core points
+//   CPU "Gaming Score":      gaming speed, the fastest gaming CPU (Ryzen 7 9800X3D) = 100
+//   GPU "Performance Score": gaming speed on a 3DMark Time Spy (graphics) scale, RTX 4060 = 10,600
+// Without them the score is estimated from the other specs, which is rough.
 
 export const BUILDER_SPECS = {
   cpu: [
@@ -16,9 +30,12 @@ export const BUILDER_SPECS = {
     { name: "Cores", type: "number", compare: "higher" },
     { name: "Threads", type: "number", compare: "higher" },
     { name: "Boost Clock", type: "number", unit: "GHz", compare: "higher" },
+    // TDP on the box; Max Power = what it really draws at full load (AMD PPT / Intel PL2)
     { name: "Power Consumption", type: "number", unit: "W", compare: "lower" },
+    { name: "Max Power", type: "number", unit: "W", compare: "lower" },
     { name: "Integrated Graphics", type: "select", options: YES_NO },
     { name: "Performance Score", type: "number", compare: "higher" },
+    { name: "Gaming Score", type: "number", compare: "higher" },
   ],
   gpu: [
     // The product brand is usually the board maker (ASUS, MSI...), so the chip maker gets its own spec
@@ -29,11 +46,14 @@ export const BUILDER_SPECS = {
     { name: "Length", type: "number", unit: "mm" },
     { name: "Display Outputs", type: "number", compare: "higher" },
     { name: "Performance Score", type: "number", compare: "higher" },
+    // The PSU the card maker asks for (it covers short power spikes)
+    { name: "Recommended PSU", type: "number", unit: "W" },
     { name: "Color", type: "select", options: COLORS },
     { name: "RGB", type: "select", options: YES_NO },
   ],
   motherboard: [
     { name: "Socket", type: "select", options: SOCKETS },
+    { name: "Chipset", type: "select", options: CHIPSETS },
     { name: "Memory Type", type: "select", options: MEMORY },
     { name: "Form Factor", type: "select", options: FORM_FACTORS },
     { name: "M2 Slots", type: "number", compare: "higher" },
@@ -54,6 +74,7 @@ export const BUILDER_SPECS = {
   ],
   psu: [
     { name: "Wattage", type: "number", unit: "W", compare: "higher" },
+    { name: "Form Factor", type: "select", options: PSU_FORM_FACTORS },
     {
       name: "Efficiency",
       type: "select",
@@ -74,6 +95,7 @@ export const BUILDER_SPECS = {
     },
     { name: "Max GPU Length", type: "number", unit: "mm", compare: "higher" },
     { name: "Max Cooler Height", type: "number", unit: "mm", compare: "higher" },
+    { name: "PSU Form Factor", type: "multiselect", options: PSU_FORM_FACTORS },
     // Largest liquid cooler radiator the case can mount (0 = none)
     { name: "Max Radiator Size", type: "number", unit: "mm", compare: "higher" },
     { name: "Color", type: "select", options: COLORS },

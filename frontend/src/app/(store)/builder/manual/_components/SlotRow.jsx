@@ -20,13 +20,15 @@ import SearchIcon from "@mui/icons-material/Search";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import { useApi } from "@/hooks/useApi";
 import { buildService } from "@/services/buildService";
 import MonoLabel from "@/components/MonoLabel";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
 import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
-import { HAIRLINE } from "@/theme/patterns";
+import { HAIRLINE, tint, productPhoto } from "@/theme/patterns";
+import { SLOT_GUIDE, requirementsFor } from "./guide";
 
 const CARD_WIDTH = 220;
 const GAP = 12;
@@ -35,18 +37,19 @@ const GAP = 12;
 const SUMMARY = {
   cpu: (s) => [s.Socket, s.Cores && `${s.Cores} cores`],
   cooler: (s) => [s.Type, s["Max TDP"] && `${s["Max TDP"]}W`],
-  motherboard: (s) => [s.Socket, s["Form Factor"]],
+  motherboard: (s) => [s.Socket, s.Chipset, s["Form Factor"]],
   ram: (s) => [s.Type, s.Capacity && `${s.Capacity}GB`],
   gpu: (s) => [s.VRAM && `${s.VRAM}GB`, s.Length && `${s.Length}mm`],
   storage: (s) => [s.Interface, s.Capacity && `${s.Capacity}GB`],
-  psu: (s) => [s.Wattage && `${s.Wattage}W`, s.Efficiency],
+  psu: (s) => [s.Wattage && `${s.Wattage}W`, s.Efficiency, s["Form Factor"] === "SFX" && "SFX"],
   case: (s) => [s["Supported Form Factors"]?.join(" / ")],
 };
 
-// One slot of the build. Closed: a single line with the chosen part.
-// Open: the parts of the slot in a row, to drag onto the build or add with +.
+// One step of the build. Closed: a single line with its number and the chosen part.
+// Open: what the part is, what it must fit, a tip, then the parts in a row
+// (drag one onto the build or press +).
 // components: the parts chosen in the OTHER slots, to check each option against.
-export default function SlotRow({ slot, chosen, open, onToggle, ...optionsProps }) {
+export default function SlotRow({ slot, step, chosen, open, onToggle, ...optionsProps }) {
   const ref = useRef(null);
   const firstRender = useRef(true);
 
@@ -84,22 +87,26 @@ export default function SlotRow({ slot, chosen, open, onToggle, ...optionsProps 
           textAlign: "left",
         }}
       >
-        <MonoLabel color={chosen ? "success.main" : "primary.main"}>
-          {chosen ? (
-            <CheckIcon sx={{ fontSize: 14, verticalAlign: "-2px" }} />
-          ) : (
-            <Box
-              component="span"
-              sx={{
-                display: "inline-block",
-                width: 10,
-                height: 10,
-                border: 1.5,
-                borderRadius: "50%",
-              }}
-            />
-          )}
-        </MonoLabel>
+        {/* the step number, or a ✓ once a part is chosen */}
+        <Box
+          sx={{
+            width: 28,
+            height: 28,
+            flexShrink: 0,
+            display: "grid",
+            placeItems: "center",
+            borderRadius: "50%",
+            border: 1.5,
+            borderColor: chosen ? "success.main" : open ? "primary.main" : "divider",
+            bgcolor: chosen ? "success.main" : open ? "primary.main" : "transparent",
+            color: chosen || open ? "common.white" : "text.secondary",
+            fontFamily: FONTS.mono,
+            fontSize: 13,
+            transition: "background-color 0.2s, border-color 0.2s",
+          }}
+        >
+          {chosen ? <CheckIcon sx={{ fontSize: 16 }} /> : step}
+        </Box>
         <Typography fontWeight={700} sx={{ width: { sm: 120 }, flexShrink: 0 }}>
           {slot.label}
         </Typography>
@@ -135,15 +142,8 @@ export default function SlotRow({ slot, chosen, open, onToggle, ...optionsProps 
 
 // The open part of a row: search, "compatible only", the parts.
 // Loads only while open, and again whenever a part in another slot changes.
-function SlotOptions({
-  slot,
-  chosen,
-  components,
-  recommendedWattage,
-  onChoose,
-  onDragStart,
-  onDragEnd,
-}) {
+function SlotOptions({ slot, chosen, parts, check, components, onChoose, onDragStart, onDragEnd }) {
+  const recommendedWattage = check?.recommendedWattage;
   const railRef = useRef(null);
   const [search, setSearch] = useState("");
   const [compatibleOnly, setCompatibleOnly] = useState(true);
@@ -164,6 +164,8 @@ function SlotOptions({
 
   return (
     <Box sx={{ px: 2, pb: 2, borderTop: HAIRLINE }}>
+      <StepGuide slot={slot.key} requirements={requirementsFor(slot.key, parts, check)} />
+
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, py: 1.5 }}>
         <TextField
           size="small"
@@ -260,6 +262,61 @@ function SlotOptions({
   );
 }
 
+// Top of an open step:
+//   The processor runs everything. Its socket must match the motherboard.
+//   MUST FIT YOUR BUILD  [Socket AM5]
+//   💡 For gaming, clock speed matters more than many cores...
+function StepGuide({ slot, requirements }) {
+  const guide = SLOT_GUIDE[slot];
+  if (!guide) return null;
+
+  return (
+    <Box sx={{ pt: 1.5, display: "grid", gap: 1.25 }}>
+      <Typography variant="body2" color="text.secondary">
+        {guide.what}
+      </Typography>
+
+      {requirements.length > 0 && (
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+          <MonoLabel sx={{ fontSize: 11 }}>Must fit your build</MonoLabel>
+          {requirements.map((text) => (
+            <Box
+              key={text}
+              sx={{
+                px: 1,
+                py: 0.25,
+                border: 1,
+                borderColor: "primary.main",
+                borderRadius: 1,
+                color: "primary.main",
+                fontFamily: FONTS.mono,
+                fontSize: 12,
+              }}
+            >
+              {text}
+            </Box>
+          ))}
+        </Box>
+      )}
+
+      <Box
+        sx={{
+          display: "flex",
+          gap: 1,
+          alignItems: "flex-start",
+          px: 1.5,
+          py: 1,
+          borderRadius: 1,
+          bgcolor: tint(0.1, "warning"),
+        }}
+      >
+        <LightbulbOutlinedIcon sx={{ fontSize: 18, color: "warning.main", mt: "1px" }} />
+        <Typography variant="body2">{guide.tip}</Typography>
+      </Box>
+    </Box>
+  );
+}
+
 // Photo, name, key specs, price, and + (or ✓ when it's in the build).
 // Draggable when in stock. An incompatible part is faded and shows its first issue.
 function PartCard({ product, slot, selected, enough, onChoose, onDragStart, onDragEnd }) {
@@ -293,12 +350,7 @@ function PartCard({ product, slot, selected, enough, onChoose, onDragStart, onDr
     >
       <Box sx={{ aspectRatio: "16 / 10", borderBottom: HAIRLINE, pointerEvents: "none" }}>
         {image ? (
-          <Box
-            component="img"
-            src={image}
-            alt=""
-            sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
+          <Box component="img" src={image} alt="" sx={productPhoto(1)} />
         ) : (
           <ImagePlaceholder category={{ builderSlot: slot.key }} iconSize={32} />
         )}

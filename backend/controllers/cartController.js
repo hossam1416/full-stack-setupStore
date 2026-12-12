@@ -111,6 +111,17 @@ export const updateCartItem = async (req, res) => {
   res.status(200).json(cart);
 };
 
+// DELETE /api/cart: empties the cart in one request ("Clear cart")
+export const clearCart = async (req, res) => {
+  const cart = await Cart.findOneAndUpdate(
+    { user: req.user._id },
+    { $set: { items: [] } },
+    { new: true },
+  );
+
+  res.status(200).json(cart ?? { user: req.user._id, items: [] });
+};
+
 // DELETE /api/cart/:productId
 export const removeFromCart = async (req, res) => {
   const cart = await Cart.findOneAndUpdate(

@@ -91,7 +91,7 @@ function ChangePassword() {
   return (
     <FormPanel
       title="Password"
-      subtitle="You'll stay logged in on this device after changing it."
+      subtitle="You'll stay logged in here. Every other device will be logged out."
       submitLabel="Change password"
       disabled={!values.current || !values.next || !values.confirm}
       onSubmit={save}

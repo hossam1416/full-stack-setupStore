@@ -24,6 +24,7 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
 import CompareToggle from "@/components/CompareToggle";
+import { productPhoto } from "@/theme/patterns";
 
 // Product tile used on the landing page, dashboard and shop.
 // `href` decides where a click goes (the product page, or login for visitors).
@@ -54,12 +55,7 @@ export default function ProductCard({ product, href = `/products/${product.slug}
           }}
         >
           {image ? (
-            <CardMedia
-              component="img"
-              image={image}
-              alt={product.name}
-              sx={{ height: "100%", objectFit: "cover" }}
-            />
+            <CardMedia component="img" image={image} alt={product.name} sx={productPhoto(1.5)} />
           ) : (
             <ImagePlaceholder category={product.category} />
           )}

@@ -39,7 +39,7 @@ export function useShopParams() {
 }
 
 // brand, minPrice, maxPrice, inStock and every specs.* key
-export const isFilterKey = (key) =>
+const isFilterKey = (key) =>
   ["brand", "minPrice", "maxPrice", "inStock"].includes(key) || key.startsWith("specs.");
 
 // { brand: null, "specs.Socket": null, ... } -> removes all of them in one update

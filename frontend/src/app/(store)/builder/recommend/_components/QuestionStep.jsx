@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Autocomplete,
   Box,
@@ -27,8 +27,13 @@ import { tint } from "@/theme/patterns";
 export default function QuestionStep({ question, value, onAnswer, onNext, onBack }) {
   const empty =
     question.type === "parts" ? !Object.keys(value ?? {}).length : !(value ?? []).length;
+  // The step is remounted for every question (key), so this resets on each one
+  const movingOn = useRef(false);
   const pickSingle = (option) => {
     onAnswer(option);
+    // a double click must not skip the next question
+    if (movingOn.current) return;
+    movingOn.current = true;
     setTimeout(onNext, 180); // a short moment to see the choice
   };
   const toggleMulti = (option) => {
@@ -38,9 +43,14 @@ export default function QuestionStep({ question, value, onAnswer, onNext, onBack
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontSize: { xs: 22, md: 26 }, mb: 3 }}>
+      <Typography variant="h4" sx={{ fontSize: { xs: 22, md: 26 }, mb: question.help ? 1 : 3 }}>
         {question.text}
       </Typography>
+      {question.help && (
+        <Typography color="text.secondary" sx={{ mb: 3 }}>
+          {question.help}
+        </Typography>
+      )}
 
       {question.type === "number" && (
         <Budget question={question} value={value ?? question.min} onChange={onAnswer} />
@@ -91,7 +101,7 @@ export default function QuestionStep({ question, value, onAnswer, onNext, onBack
 
 // The last screen: every optional preference on one page, all of them skippable.
 // Clicking a chosen option again clears it.
-export function ExtrasStep({ questions, answers, onAnswer, onBack, onSubmit, sending }) {
+export function ExtrasStep({ questions, answers, onAnswer, onBack, onNext }) {
   return (
     <Box>
       <Typography variant="h4" sx={{ fontSize: { xs: 22, md: 26 }, mb: 1 }}>
@@ -141,8 +151,8 @@ export function ExtrasStep({ questions, answers, onAnswer, onBack, onSubmit, sen
         <Button startIcon={<ArrowBackIcon />} onClick={onBack} color="inherit">
           Back
         </Button>
-        <Button variant="contained" size="large" onClick={onSubmit} loading={sending}>
-          See my builds
+        <Button variant="contained" size="large" onClick={onNext}>
+          Review my answers
         </Button>
       </Box>
     </Box>

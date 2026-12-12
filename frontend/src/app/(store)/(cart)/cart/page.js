@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Alert,
   Box,
   Button,
   Container,
@@ -26,11 +27,16 @@ import CartItem from "./_components/CartItem";
 import CartSummary from "./_components/CartSummary";
 
 export default function CartPage() {
-  const { data: cart, loading } = useApi(() => cartService.get());
+  const { data: cart, loading, error } = useApi(() => cartService.get());
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      {loading ? (
+      {/* a failed request is not an empty cart: say so instead */}
+      {error ? (
+        <Alert severity="error">
+          We couldn&apos;t load your cart. Refresh the page to try again.
+        </Alert>
+      ) : loading ? (
         <Skeleton variant="rounded" height={360} />
       ) : (
         // Edits happen inside CartView, starting from the loaded cart
@@ -43,7 +49,8 @@ export default function CartPage() {
 // The cart lines and the summary. Every change updates the screen first and then the
 // server (through ShopContext, so the header badge follows); a failed change is undone.
 function CartView({ initialItems }) {
-  const { setCartQuantity, removeFromCart, addToCart, isFavorite, toggleFavorite } = useShop();
+  const { setCartQuantity, removeFromCart, clearCart, addToCart, isFavorite, toggleFavorite } =
+    useShop();
   const [items, setItems] = useState(initialItems);
   const [errors, setErrors] = useState({}); // productId -> message
   const [toast, setToast] = useState(null); // { message, undo }
@@ -92,11 +99,17 @@ function CartView({ initialItems }) {
     remove(item, `Moved ${item.product.name} to favorites`);
   }
 
-  async function clearCart() {
+  // One request empties the cart. If it fails, the items come back with a message.
+  async function emptyCart() {
     setConfirmClear(false);
     const all = items;
     setItems([]);
-    for (const item of all) await removeFromCart(item.product._id).catch(() => {});
+    try {
+      await clearCart();
+    } catch (error) {
+      setItems(all);
+      setToast({ message: error.message });
+    }
   }
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
@@ -185,17 +198,20 @@ function CartView({ initialItems }) {
         autoHideDuration={5000}
         onClose={(_, reason) => reason !== "clickaway" && setToast(null)}
         message={toast?.message}
+        // an error message has nothing to undo
         action={
-          <Button
-            color="primary"
-            size="small"
-            onClick={() => {
-              toast.undo().catch(() => {});
-              setToast(null);
-            }}
-          >
-            Undo
-          </Button>
+          toast?.undo && (
+            <Button
+              color="primary"
+              size="small"
+              onClick={() => {
+                toast.undo().catch(() => {});
+                setToast(null);
+              }}
+            >
+              Undo
+            </Button>
+          )
         }
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
@@ -204,7 +220,7 @@ function CartView({ initialItems }) {
         <DialogTitle>Remove everything from your cart?</DialogTitle>
         <DialogActions>
           <Button onClick={() => setConfirmClear(false)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={clearCart}>
+          <Button color="error" variant="contained" onClick={emptyCart}>
             Clear cart
           </Button>
         </DialogActions>

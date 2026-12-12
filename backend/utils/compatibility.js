@@ -24,6 +24,11 @@ export const getList = (product, name) => {
 
 const normalize = (value) => String(value ?? "").trim().toLowerCase();
 
+// What a part really draws at full load: a CPU's "Max Power" (PPT / PL2) when known,
+// else its TDP ("Power Consumption"). For a GPU the two are the same number.
+export const drawOf = (product) =>
+  getNumber(product, "Max Power") ?? getNumber(product, "Power Consumption");
+
 export const runChecks = (parts) => {
   const { cpu, motherboard, ram, gpu, storage, psu, cooler } = parts;
   const pcCase = parts.case; // "case" can't be a variable name in JavaScript
@@ -76,8 +81,8 @@ export const runChecks = (parts) => {
       );
     }
 
-    // Cooler must handle the CPU heat
-    const cpuPower = getNumber(cpu, "Power Consumption");
+    // Cooler must handle the CPU heat at full load
+    const cpuPower = drawOf(cpu);
     const maxTdp = getNumber(cooler, "Max TDP");
 
     if (cpuPower !== undefined && maxTdp !== undefined) {
@@ -175,14 +180,30 @@ export const runChecks = (parts) => {
     );
   }
 
-  // Power: what the parts use + BASE_POWER for the rest of the system
+  // PSU size must fit the case (an ATX power supply doesn't go in an SFX-only case)
+  const psuSize = getSpec(psu, "Form Factor");
+  const casePsuSizes = getList(pcCase, "PSU Form Factor");
+  if (psu && pcCase && psuSize && casePsuSizes.length) {
+    add(
+      "PSU & Case",
+      casePsuSizes.includes(normalize(psuSize)),
+      `Case takes ${psuSize} power supplies`,
+      `Case does not take ${psuSize} power supplies (only ${casePsuSizes.join(", ").toUpperCase()})`,
+    );
+  }
+
+  // Power: what the parts draw at full load + BASE_POWER for the rest of the system
   const partsPower = Object.values(parts)
     .filter(Boolean)
-    .reduce((sum, p) => sum + (getNumber(p, "Power Consumption") ?? 0), 0);
+    .reduce((sum, p) => sum + (drawOf(p) ?? 0), 0);
 
   const estimatedPower = partsPower > 0 ? partsPower + BASE_POWER : 0;
-  // Rounded up to the next 50W, like real PSU sizes
-  const recommendedWattage = Math.ceil((estimatedPower * PSU_HEADROOM) / 50) * 50;
+  // Headroom over the draw, rounded up to the next 50W like real PSU sizes,
+  // and never below what the graphics card maker asks for (it covers power spikes)
+  const recommendedWattage = Math.max(
+    Math.ceil((estimatedPower * PSU_HEADROOM) / 50) * 50,
+    getNumber(gpu, "Recommended PSU") ?? 0,
+  );
 
   const psuWattage = getNumber(psu, "Wattage");
   if (psu && psuWattage !== undefined && estimatedPower > 0) {

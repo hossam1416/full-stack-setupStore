@@ -1,6 +1,7 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 import { getPasswordError } from "../utils/validators.js";
+import { generateToken } from "../utils/authToken.js";
 
 // PUT /api/users/profile  { username }
 // The email is the account's identity (login, password reset), so it cannot be changed
@@ -52,9 +53,11 @@ export const updatePassword = async (req, res) => {
   }
 
   user.password = await bcrypt.hash(newPassword, 10);
+  user.passwordChangedAt = new Date(); // every other device is logged out
   await user.save();
 
-  res.status(200).json({ message: "Password updated successfully" });
+  // ...but not this one: it gets a new token, made after the change
+  res.status(200).json({ message: "Password updated successfully", token: generateToken(user) });
 };
 
 // GET /api/users/me: who the saved token belongs to (the frontend calls it on page load)

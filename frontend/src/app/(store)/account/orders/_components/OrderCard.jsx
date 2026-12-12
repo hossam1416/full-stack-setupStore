@@ -12,7 +12,7 @@ import OrderProgress from "@/components/OrderProgress";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
 import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
-import { HAIRLINE, tint } from "@/theme/patterns";
+import { HAIRLINE, tint, productPhoto } from "@/theme/patterns";
 
 // One order: a summary row you can open to see the items and the delivery details.
 //   #A1B2C3 · 12 Nov 2026                    JOD 1,249.00  ⌄
@@ -141,12 +141,7 @@ function OrderItem({ item }) {
         }}
       >
         {image ? (
-          <Box
-            component="img"
-            src={image}
-            alt=""
-            sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
+          <Box component="img" src={image} alt="" sx={productPhoto(0.25)} />
         ) : (
           <ImagePlaceholder iconSize={20} />
         )}

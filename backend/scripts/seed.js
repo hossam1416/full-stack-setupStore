@@ -5,6 +5,10 @@
 //                            orders, carts, saved builds)
 //   npm run seed -- --add    adds only the sections, categories and products that don't
 //                            exist yet (matched by name). Deletes nothing, adds no orders.
+//   npm run seed -- --update like --add, and also brings the existing PC parts up to date:
+//                            builder categories get any new builder spec, and products get
+//                            the specs of seedData.js. Price, stock, sales and photos are
+//                            kept (the admin may have changed them). Deletes nothing.
 // Users are never deleted: the demo accounts are added next to existing ones.
 //
 // The data lives in seedData.js. Products are validated with the same rules as the API,
@@ -30,7 +34,8 @@ const DAY = 24 * 60 * 60 * 1000;
 
 async function main() {
   const force = process.argv.includes("--force");
-  const addOnly = process.argv.includes("--add");
+  const update = process.argv.includes("--update");
+  const addOnly = update || process.argv.includes("--add");
 
   await mongoose.connect(process.env.MONGO_URI);
   console.log(`Connected to ${mongoose.connection.host}/${mongoose.connection.name}`);
@@ -39,8 +44,8 @@ async function main() {
 
   // Each step reuses what already exists (same name) and creates the rest
   const sections = await createSections();
-  const categories = await createCategories(sections);
-  const products = await createProducts(categories);
+  const categories = await createCategories(sections, update);
+  const products = await createProducts(categories, update);
 
   if (!addOnly) {
     const users = await createUsers();
@@ -81,39 +86,59 @@ async function createSections() {
 }
 
 // One by one (not insertMany) so the model hooks run: slugs and the builder specs.
-async function createCategories(sections) {
+// update: an existing builder category is saved again, so the model adds the builder
+// specs it doesn't have yet (e.g. "Gaming Score")
+async function createCategories(sections, update) {
   const byName = {};
+  let updated = 0;
   for (const { section, ...data } of CATEGORIES) {
+    const existing = await Category.findOne({ name: data.name });
+    if (existing && update && existing.builderSlot) {
+      const before = existing.specifications.length;
+      await existing.save();
+      if (existing.specifications.length !== before) updated += 1;
+    }
     byName[data.name] =
-      (await Category.findOne({ name: data.name })) ??
-      (await Category.create({ ...data, section: sections[section]._id }));
+      existing ?? (await Category.create({ ...data, section: sections[section]._id }));
   }
+  if (update) console.log(`Categories with new builder specs: ${updated}`);
   return byName;
 }
 
 // -> { "AMD Ryzen 5 5600": productDoc, ... }
-async function createProducts(categories) {
+// update: existing products of builder categories get the specs of seedData.js
+async function createProducts(categories, update) {
   const byName = {};
+  let created = 0;
+  let updated = 0;
 
   for (const [categoryName, products] of Object.entries(PRODUCTS)) {
     const category = categories[categoryName];
     if (!category) throw new Error(`Unknown category "${categoryName}" in seedData.js`);
 
     for (const product of products) {
-      const existing = await Product.findOne({ name: product.name });
-      if (existing) {
-        byName[product.name] = existing;
-        continue;
-      }
-
       const error =
         getProductFieldsError(product) || getSpecsError(product.specs, category.specifications);
       if (error) throw new Error(`${product.name}: ${error}`);
 
+      const existing = await Product.findOne({ name: product.name });
+      if (existing) {
+        if (update && category.builderSlot) {
+          // the stored specs first, so a spec the admin filled in and the seed doesn't know stays
+          existing.specs = { ...existing.specs, ...product.specs };
+          await existing.save();
+          updated += 1;
+        }
+        byName[product.name] = existing;
+        continue;
+      }
+
       byName[product.name] = await Product.create({ ...product, category: category._id });
+      created += 1;
     }
   }
 
+  console.log(`Products created: ${created}${update ? `, updated: ${updated}` : ""}`);
   return byName;
 }
 

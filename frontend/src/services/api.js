@@ -9,6 +9,13 @@ export const tokenStorage = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
+// Called with the server's message when the saved token stops working (set by AuthContext,
+// because this file has no access to React state)
+let onSessionEnd = null;
+export const setSessionEndHandler = (handler) => {
+  onSessionEnd = handler;
+};
+
 // Every request to the backend goes through here:
 // - adds the JSON header and the "Authorization: Bearer <token>" header
 // - throws an Error with the backend's { message } when the request fails
@@ -32,6 +39,14 @@ export async function apiRequest(endpoint, options = {}) {
     data = text ? JSON.parse(text) : {};
   } catch {
     throw new Error(`Server error (${response.status})`);
+  }
+
+  // A saved token the server refuses (expired, or the password was changed on another
+  // device): forget it and tell AuthContext, which logs the user out. Requests without a
+  // token (a wrong password on the login page) are not a session ending.
+  if (response.status === 401 && token) {
+    tokenStorage.clear();
+    onSessionEnd?.(data.message);
   }
 
   if (!response.ok) {

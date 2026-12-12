@@ -37,16 +37,26 @@ test("answers to questions that were not shown are ignored", () => {
   assert.deepEqual(answers, { usage: "work", budget: 1000 });
 });
 
-test("competitive gaming leans on the CPU", () => {
+test("competitive gaming needs a fast gaming CPU, not a big graphics card", () => {
   const p = buildProfile({ usage: "gaming", games: ["valorant", "cs2"], refresh_rate: "240", budget: 1000 });
-  assert.equal(p.cpuFocus, "single");
-  assert.ok(p.weights.cpu > p.weights.gpu);
+  assert.ok(p.targets.cpuGaming >= 80);
+  assert.ok(p.targets.gpu < 6000); // esports games run on much less than AAA games
+  assert.ok(p.importance.cpuGaming >= p.importance.gpu - 0.01);
 });
 
-test("4K AAA gaming leans on the GPU and needs 16GB VRAM", () => {
+test("4K AAA gaming needs a 4K-class card and 16GB VRAM", () => {
   const p = buildProfile({ usage: "gaming", games: ["cyberpunk"], resolution: "4k", graphics: "ultra", budget: 3000 });
-  assert.ok(p.weights.gpu >= 0.8);
-  assert.equal(p.min.vramGB, 16); // absolute minimum, not 16 + ultra bonus
+  assert.ok(p.targets.gpu >= 31000);
+  assert.ok(p.importance.gpu > p.importance.cpuGaming);
+  assert.equal(p.min.vramGB, 16);
+});
+
+test("a speed nobody asked for doesn't count", () => {
+  const p = buildProfile({ usage: "work", work_type: ["web"], budget: 900 });
+  assert.equal(p.targets.gpu, 0);
+  assert.equal(p.importance.gpu, 0);
+  const sum = p.importance.gpu + p.importance.cpuGaming + p.importance.cpuMulti;
+  assert.ok(Math.abs(sum - 1) < 0.02);
 });
 
 test("VRAM minimums never exceed a real consumer card (24GB)", () => {

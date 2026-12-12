@@ -12,6 +12,7 @@ import {
   TextField,
 } from "@mui/material";
 import { sectionService } from "@/services/sectionService";
+import ImageUpload from "../../_components/ImageUpload";
 
 const EMPTY = { name: "", description: "", image: "", order: 0 };
 
@@ -28,6 +29,7 @@ export default function SectionForm({ section, onSaved, onClose }) {
         }
       : EMPTY,
   );
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -59,7 +61,12 @@ export default function SectionForm({ section, onSaved, onClose }) {
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Name" required autoFocus {...field("name")} />
           <TextField label="Description" multiline minRows={2} {...field("description")} />
-          <TextField label="Image URL" placeholder="https://..." {...field("image")} />
+          <ImageUpload
+            hint="Shown on the section card of the shop"
+            value={values.image}
+            onChange={(image) => setValues((v) => ({ ...v, image }))}
+            onBusy={setUploading}
+          />
           <TextField
             label="Order"
             type="number"
@@ -71,7 +78,8 @@ export default function SectionForm({ section, onSaved, onClose }) {
           <Button onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" loading={saving}>
+          {/* can't save while the photo is still uploading: it would be missing */}
+          <Button type="submit" variant="contained" loading={saving} disabled={uploading}>
             {section ? "Save" : "Add section"}
           </Button>
         </DialogActions>

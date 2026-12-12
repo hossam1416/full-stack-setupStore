@@ -1,22 +1,18 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { sendEmail } from "../utils/sendEmail.js";
+import { generateToken } from "../utils/authToken.js";
 import { normalizeEmail, isValidEmail, getPasswordError } from "../utils/validators.js";
 
-// Login token, valid for 30 days
-const generateToken = (user) =>
-  jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
-    expiresIn: "30d",
-  });
-
-// What register and login answer: the user + their token
+// What register and login answer: the user (with their favorites' ids, like GET /users/me)
+// + their token
 const authResponse = (user) => ({
   _id: user._id,
   username: user.username,
   email: user.email,
   role: user.role,
+  favorites: user.favorites,
   token: generateToken(user),
 });
 
@@ -151,6 +147,7 @@ export const resetPassword = async (req, res) => {
   }
 
   user.password = await bcrypt.hash(password, 10);
+  user.passwordChangedAt = new Date(); // logs out every device still using an old token
   user.resetPasswordToken = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();

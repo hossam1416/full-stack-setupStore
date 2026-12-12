@@ -5,7 +5,7 @@ import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 
 // Internal number the PC builder ranks parts with; not shown to shoppers.
-const HIDDEN_SPECS = ["Performance Score"];
+const HIDDEN_SPECS = ["Performance Score", "Gaming Score"];
 
 // The product's specs in the order its category defines them, with units.
 // Specs the product hasn't filled in are skipped.

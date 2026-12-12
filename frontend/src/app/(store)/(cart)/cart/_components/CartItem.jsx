@@ -11,6 +11,7 @@ import MonoLabel from "@/components/MonoLabel";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
 import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
+import { productPhoto } from "@/theme/patterns";
 
 const LOW_STOCK = 5;
 
@@ -51,12 +52,7 @@ export default function CartItem({ item, error, onQuantity, onRemove, onSave }) 
         }}
       >
         {image ? (
-          <Box
-            component="img"
-            src={image}
-            alt=""
-            sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
+          <Box component="img" src={image} alt="" sx={productPhoto(0.5)} />
         ) : (
           <ImagePlaceholder category={product.category} iconSize={28} />
         )}

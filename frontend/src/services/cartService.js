@@ -6,4 +6,5 @@ export const cartService = {
   add: (productId, quantity = 1) => api.post("/cart", { productId, quantity }), // adds to the quantity
   setQuantity: (productId, quantity) => api.put("/cart", { productId, quantity }),
   remove: (productId) => api.delete(`/cart/${productId}`),
+  clear: () => api.delete("/cart"), // everything at once
 };

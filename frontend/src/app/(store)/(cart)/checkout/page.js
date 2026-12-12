@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Box, Button, Container, Skeleton, Typography } from "@mui/material";
+import { Alert, Box, Button, Container, Skeleton, Typography } from "@mui/material";
 import { useApi } from "@/hooks/useApi";
 import { cartService } from "@/services/cartService";
 import { orderService } from "@/services/orderService";
@@ -22,7 +22,7 @@ import OrderReview from "./_components/OrderReview";
 const SAVED_KEY = "deliveryDetails";
 
 export default function CheckoutPage() {
-  const { data: cart, loading } = useApi(() => cartService.get());
+  const { data: cart, loading, error } = useApi(() => cartService.get());
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
@@ -31,7 +31,11 @@ export default function CheckoutPage() {
         Checkout
       </Typography>
 
-      {loading ? (
+      {error ? (
+        <Alert severity="error">
+          We couldn&apos;t load your cart. Refresh the page to try again.
+        </Alert>
+      ) : loading ? (
         <Skeleton variant="rounded" height={420} />
       ) : cart.items.length === 0 ? (
         <EmptyCart />

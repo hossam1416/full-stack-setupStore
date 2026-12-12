@@ -9,7 +9,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import Logo from "@/components/Logo";
 import MonoLabel from "@/components/MonoLabel";
 import FadeIn from "@/components/FadeIn";
-import { gridPattern, tint, FLOATING_SHADOW } from "@/theme/patterns";
+import { tint, FLOATING_SHADOW } from "@/theme/patterns";
 import { FONTS } from "@/theme/theme";
 import { HERO, EXAMPLE_BUILD } from "./content";
 
@@ -23,15 +23,6 @@ export default function Hero() {
         borderBottom: 1,
         borderColor: "divider",
         overflow: "hidden",
-        // blueprint grid that fades out towards the bottom
-        "&::before": {
-          content: '""',
-          position: "absolute",
-          inset: 0,
-          ...gridPattern(48),
-          maskImage: "linear-gradient(to bottom, black, transparent 85%)",
-          opacity: 0.6,
-        },
       }}
     >
       <Container

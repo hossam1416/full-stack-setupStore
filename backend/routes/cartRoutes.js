@@ -4,6 +4,7 @@ import {
   addToCart,
   updateCartItem,
   removeFromCart,
+  clearCart,
 } from "../controllers/cartController.js";
 import { protect } from "../middleware/authMiddleware.js";
 
@@ -14,6 +15,7 @@ router.use(protect);
 router.get("/", getCart);
 router.post("/", addToCart);
 router.put("/", updateCartItem);
+router.delete("/", clearCart);
 router.delete("/:productId", removeFromCart);
 
 export default router;

@@ -15,20 +15,42 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 import { saveDraft, toComponents } from "../../_components/draft";
+import CaseBlueprint from "../../manual/_components/CaseBlueprint";
 
 const TIERS = {
   budget: { title: "Save money", text: "Clearly cheaper, still meets your needs" },
-  best: { title: "Best for your budget", text: "The strongest build within your budget" },
+  best: { title: "Best for your budget", text: "Everything you need, without overspending" },
   premium: { title: "Worth the extra", text: "A bit over budget, clearly stronger" },
+  // only when "best" leaves a big part of the budget (build.summary says what it adds)
+  max: { title: "Most powerful for your budget", text: "Uses your budget for more power" },
 };
 
-// The answer of POST /builder/recommend: notes on top, then a card per build.
-// When nothing fits, the reasons and a way back to the questions.
+// What each coverage bar measures (the keys of build.coverage)
+const COVERAGE_LABELS = {
+  gpu: "Graphics",
+  cpuGaming: "CPU · games",
+  cpuMulti: "CPU · multi-core",
+};
+
+// The answer of POST /builder/recommend: what the builds are made for, the notes,
+// then a card per build. When nothing fits, the reasons and a way back to the questions.
 export default function Results({ result, onRestart }) {
-  const { results, notes, missing } = result;
+  const { results, notes, missing, profile } = result;
 
   return (
     <Box>
+      {profile?.goal && (
+        <Box sx={{ mb: 3 }}>
+          <MonoLabel color="primary.main">/ Built for</MonoLabel>
+          <Typography variant="h4" sx={{ fontSize: { xs: 22, md: 26 }, mt: 0.5 }}>
+            {profile.goal.charAt(0).toUpperCase() + profile.goal.slice(1)}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            The bars show how much of what you need each build reaches (100% = exactly enough).
+          </Typography>
+        </Box>
+      )}
+
       {notes.length > 0 && (
         <Box sx={{ mb: 3, display: "grid", gap: 1 }}>
           {notes.map((note) => (
@@ -98,6 +120,10 @@ function BuildCard({ build }) {
         bgcolor: "background.paper",
       }}
     >
+      <Box sx={{ p: 1.5, borderBottom: HAIRLINE }}>
+        <CaseBlueprint parts={products} onPickSlot={() => {}} />
+      </Box>
+
       <Box sx={{ p: 2.5, borderBottom: HAIRLINE }}>
         <MonoLabel color="primary.main">/ {tier.title}</MonoLabel>
         <Typography sx={{ fontFamily: FONTS.mono, fontSize: 28, mt: 0.5 }}>
@@ -106,12 +132,21 @@ function BuildCard({ build }) {
         <Typography variant="body2" color="text.secondary">
           {tier.text}
         </Typography>
+        {build.summary && (
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            {build.summary}
+          </Typography>
+        )}
         {ownedCount > 0 && (
           <MonoLabel sx={{ textTransform: "none", mt: 0.5 }}>
             + {ownedCount} {ownedCount === 1 ? "part" : "parts"} you already have
           </MonoLabel>
         )}
       </Box>
+
+      {build.coverage && Object.keys(build.coverage).length > 0 && (
+        <Coverage coverage={build.coverage} />
+      )}
 
       <Box sx={{ px: 2.5, py: 1 }}>
         {slots.map((slot) => {
@@ -159,6 +194,44 @@ function BuildCard({ build }) {
         <AddAllToCart products={toBuy} />
         <SaveBuild name={tier.title} components={toComponents(products)} />
       </Box>
+    </Box>
+  );
+}
+
+// One bar per need: green when reached, orange when close, red when far below.
+// Above 100% the bar is full and the number says by how much.
+function Coverage({ coverage }) {
+  return (
+    <Box sx={{ px: 2.5, py: 1.5, borderBottom: HAIRLINE, display: "grid", gap: 1 }}>
+      {Object.entries(coverage).map(([key, pct]) => {
+        const color = pct >= 100 ? "success.main" : pct >= 80 ? "warning.main" : "error.main";
+        return (
+          <Box
+            key={key}
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "110px 1fr 48px",
+              gap: 1,
+              alignItems: "center",
+            }}
+          >
+            <MonoLabel sx={{ fontSize: 11 }}>{COVERAGE_LABELS[key] ?? key}</MonoLabel>
+            <Box sx={{ height: 6, borderRadius: 3, bgcolor: "divider", overflow: "hidden" }}>
+              <Box
+                sx={{
+                  height: "100%",
+                  width: `${Math.min(pct, 100)}%`,
+                  bgcolor: color,
+                  transition: "width 0.6s",
+                }}
+              />
+            </Box>
+            <MonoLabel color={color} sx={{ fontSize: 11, textAlign: "right" }}>
+              {pct}%
+            </MonoLabel>
+          </Box>
+        );
+      })}
     </Box>
   );
 }

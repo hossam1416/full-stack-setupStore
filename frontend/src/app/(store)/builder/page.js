@@ -7,7 +7,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import MonoLabel from "@/components/MonoLabel";
 import { BUILDER_SLOTS } from "@/utils/builderSlots";
 import { formatPrice } from "@/utils/format";
-import { HAIRLINE, gridPattern } from "@/theme/patterns";
+import { HAIRLINE } from "@/theme/patterns";
 import { readDraft } from "./_components/draft";
 import { AssemblingPc, QuestionsToBuilds } from "./_components/ChoiceVisuals";
 
@@ -113,7 +113,7 @@ function ChoiceCard({ choice }) {
           placeItems: "center",
           p: 2,
           borderBottom: HAIRLINE,
-          ...gridPattern(24),
+          bgcolor: "background.default",
         }}
       >
         <Visual key={play} />

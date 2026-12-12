@@ -2,10 +2,9 @@ import Link from "next/link";
 import { Box, Button, Container, Typography } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import Logo from "@/components/Logo";
-import { gridPattern } from "@/theme/patterns";
 import { FINAL_CTA } from "./content";
 
-// Last call to action before the footer: a framed block on the blueprint grid.
+// Last call to action before the footer: a framed block.
 export default function FinalCta() {
   return (
     <Box component="section" sx={{ py: { xs: 8, md: 12 } }}>
@@ -21,7 +20,7 @@ export default function FinalCta() {
             flexDirection: { xs: "column", md: "row" },
             alignItems: { md: "center" },
             gap: 4,
-            ...gridPattern(32),
+            bgcolor: "background.paper",
           }}
         >
           <Logo variant="mark" height={56} />

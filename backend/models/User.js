@@ -31,6 +31,12 @@ const userSchema = new mongoose.Schema(
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
       default: [],
     },
+    // When the password was last changed: login tokens made before it are refused
+    // (see utils/authToken.js). null = never changed since the account was created
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
     // Set by "forgot password", cleared once the password is reset
     resetPasswordToken: {
       type: String,

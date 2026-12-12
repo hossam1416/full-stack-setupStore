@@ -9,6 +9,7 @@
 //          any selected value counts). No showIf = always shown.
 // group:   "extra" = optional preferences, shown on a last skippable screen.
 //          No group = a main question.
+// help:    one line under the question: what the answer changes in the build.
 // "unsure" options let the user skip what they don't know: the engine then uses a middle value.
 // What each answer changes in the recommendation lives in the profile step, not here.
 
@@ -22,6 +23,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- 1. Main usage: decides the path ----------
   {
     id: "usage",
+    help: "Decides which parts matter most and the questions that follow.",
     text: "What will you mainly use this PC for?",
     type: "single",
     required: true,
@@ -36,6 +38,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- Gaming path ----------
   {
     id: "games",
+    help: "Esports games run on much less than new AAA games.",
     text: "Which games do you play?",
     type: "multi",
     showIf: { usage: "gaming" },
@@ -57,6 +60,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "resolution",
+    help: "Decides how strong the graphics card must be.",
     text: "What resolution is your monitor?",
     type: "single",
     showIf: { usage: "gaming" },
@@ -69,6 +73,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "refresh_rate",
+    help: "More frames per second need a faster CPU.",
     text: "What is your monitor's refresh rate?",
     type: "single",
     showIf: { usage: "gaming" },
@@ -81,6 +86,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "graphics",
+    help: "Ultra settings need a stronger graphics card than Low.",
     text: "Which graphics settings do you want?",
     type: "single",
     showIf: { usage: "gaming" },
@@ -116,6 +122,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- Content creation path ----------
   {
     id: "creative_type",
+    help: "Video and 3D lean on different parts.",
     text: "What kind of work do you do?",
     type: "multi",
     showIf: { usage: "creative" },
@@ -129,6 +136,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "creative_apps",
+    help: "Some programs use the graphics card, others the CPU cores.",
     text: "Which programs do you use?",
     type: "multi",
     showIf: { usage: "creative" },
@@ -161,6 +169,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "render_engine",
+    help: "GPU renderers need a strong NVIDIA card, CPU renderers need many cores.",
     text: "Do you render on the GPU or the CPU?",
     type: "single",
     showIf: { usage: "creative", creative_type: "3d" },
@@ -186,6 +195,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- Programming & work path ----------
   {
     id: "work_type",
+    help: "Office work needs no graphics card; compiling and VMs need cores and RAM.",
     text: "What kind of work do you do?",
     type: "multi",
     showIf: { usage: "work" },
@@ -199,6 +209,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "heavy_compile",
+    help: "Compiling scales with CPU cores.",
     text: "Do you compile large projects (C++, Rust, big codebases)?",
     type: "single",
     showIf: { usage: "work" },
@@ -237,6 +248,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- AI & data science path ----------
   {
     id: "ai_task",
+    help: "Running and training models depend on the graphics card and its memory.",
     text: "What will you do?",
     type: "multi",
     showIf: { usage: "ai" },
@@ -248,6 +260,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "model_size",
+    help: "Bigger models need more graphics memory (VRAM).",
     text: "How large are the models you want to run?",
     type: "single",
     showIf: { usage: "ai" },
@@ -255,17 +268,6 @@ export const BUILDER_QUESTIONS = [
       { value: "small", label: "Small (up to 7B parameters)" },
       { value: "medium", label: "Medium (13B to 30B)" },
       { value: "large", label: "Large (70B or more)" },
-      UNSURE,
-    ],
-  },
-  {
-    id: "framework",
-    text: "Which framework do you use?",
-    type: "single",
-    showIf: { usage: "ai" },
-    options: [
-      { value: "pytorch", label: "PyTorch" },
-      { value: "tensorflow", label: "TensorFlow" },
       UNSURE,
     ],
   },
@@ -284,6 +286,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- Gaming on the side (non-gaming paths) ----------
   {
     id: "side_gaming",
+    help: "Adds a graphics card strong enough for those games.",
     text: "Will you also play games on this PC?",
     type: "single",
     showIf: { usage: ["creative", "work", "ai"] },
@@ -297,6 +300,7 @@ export const BUILDER_QUESTIONS = [
   // ---------- Common questions ----------
   {
     id: "budget",
+    help: "The best build stays within it; we may show one a bit above if it is clearly better.",
     text: "What is your budget (JOD)?",
     type: "number",
     required: true,
@@ -306,7 +310,7 @@ export const BUILDER_QUESTIONS = [
   },
   {
     id: "budget_flex",
-    group: "extra",
+    help: "Decides whether we show a stronger build slightly above your budget.",
     text: "How flexible is your budget?",
     type: "single",
     options: [
@@ -352,6 +356,7 @@ export const BUILDER_QUESTIONS = [
     // from the store, so the engine can check it like any other part.
     // A part that is not in the store is simply not sent: the engine picks one.
     id: "owned_parts",
+    help: "Pick them from the store: we build around them and don't charge for them.",
     text: "Do you already have any of these parts?",
     type: "parts",
     options: [

@@ -9,9 +9,8 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { useApi } from "@/hooks/useApi";
 import { sectionService } from "@/services/sectionService";
 import SectionHeading from "@/components/SectionHeading";
-import MonoLabel from "@/components/MonoLabel";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
-import { HAIRLINE } from "@/theme/patterns";
+import { HAIRLINE, isProductPhoto, tilePhotoStyle } from "@/theme/patterns";
 
 // Tabs for the shop sections; the chosen one shows its categories as tiles.
 export default function ShopBySection() {
@@ -105,7 +104,7 @@ function Tabs({ sections, selected, onSelect }) {
   );
 }
 
-// The category's photo (set by the admin), or its icon on the grid when it has none.
+// The category's photo (set by the admin), or its icon when it has none.
 // Files from public/ go through next/image (resized: the originals are large);
 // a full URL from elsewhere is shown as it is.
 function TilePhoto({ category }) {
@@ -126,8 +125,8 @@ function TilePhoto({ category }) {
           alt=""
           fill
           sizes="(max-width: 600px) 100vw, (max-width: 900px) 50vw, 320px"
-          unoptimized={/^https?:\/\//.test(category.image)}
-          style={{ objectFit: "cover", transition: "transform 0.4s" }}
+          unoptimized={isProductPhoto(category.image)}
+          style={{ ...tilePhotoStyle(category.image), transition: "transform 0.4s" }}
         />
       ) : (
         <ImagePlaceholder category={category} iconSize={36} />

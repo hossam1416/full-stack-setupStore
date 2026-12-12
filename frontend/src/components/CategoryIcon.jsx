@@ -15,7 +15,6 @@ import DeskOutlinedIcon from "@mui/icons-material/DeskOutlined";
 import ComputerOutlinedIcon from "@mui/icons-material/ComputerOutlined";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import { Box } from "@mui/material";
-import { gridPattern } from "@/theme/patterns";
 
 const SLOT_ICONS = {
   cpu: MemoryOutlinedIcon,
@@ -48,7 +47,9 @@ export default function CategoryIcon({ category, sx }) {
 // Shown where a product photo would be when the admin hasn't added one yet.
 export function ImagePlaceholder({ category, iconSize = 44 }) {
   return (
-    <Box sx={{ height: "100%", display: "grid", placeItems: "center", ...gridPattern(20) }}>
+    <Box
+      sx={{ height: "100%", display: "grid", placeItems: "center", bgcolor: "background.default" }}
+    >
       <CategoryIcon category={category} sx={{ fontSize: iconSize, color: "text.disabled" }} />
     </Box>
   );

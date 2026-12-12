@@ -7,7 +7,7 @@ import { useApi } from "@/hooks/useApi";
 import { sectionService } from "@/services/sectionService";
 import FadeIn from "@/components/FadeIn";
 import MonoLabel from "@/components/MonoLabel";
-import { gridPattern } from "@/theme/patterns";
+import { tilePhotoStyle } from "@/theme/patterns";
 
 // The first screen of the shop: one big card per section, then a link to everything.
 export default function SectionPicker() {
@@ -91,10 +91,10 @@ function SectionCard({ section }) {
               component="img"
               image={image}
               alt=""
-              sx={{ height: "100%", objectFit: "cover", transition: "transform 0.4s" }}
+              sx={{ height: "100%", ...tilePhotoStyle(image), transition: "transform 0.4s" }}
             />
           ) : (
-            <Box sx={{ height: "100%", ...gridPattern(24) }} />
+            <Box sx={{ height: "100%", bgcolor: "background.default" }} />
           )}
         </Box>
 

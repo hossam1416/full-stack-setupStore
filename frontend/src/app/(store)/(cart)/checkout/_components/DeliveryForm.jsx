@@ -2,7 +2,6 @@
 
 import { Box, MenuItem, TextField, Typography } from "@mui/material";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
-import MonoLabel from "@/components/MonoLabel";
 import { tint } from "@/theme/patterns";
 
 // The governorates of Jordan, for the city list.

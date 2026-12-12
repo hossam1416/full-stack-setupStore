@@ -13,11 +13,11 @@ import MonoLabel from "@/components/MonoLabel";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
 import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
-import { tint } from "@/theme/patterns";
+import { tint, productPhoto } from "@/theme/patterns";
 
 const LABEL_WIDTH = 170;
 const COLUMN_WIDTH = 200; // minimum; columns grow to fill the page
-const HIDDEN_SPECS = ["Performance Score"]; // internal builder number
+const HIDDEN_SPECS = ["Performance Score", "Gaming Score"]; // internal builder number
 
 // The comparison: one column per product, one row per spec.
 // In rows that can be ranked (price, cores, power...) the best value is green with ▲,
@@ -232,12 +232,7 @@ function ProductHeader({ product, onRemove }) {
         }}
       >
         {image ? (
-          <Box
-            component="img"
-            src={image}
-            alt=""
-            sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
+          <Box component="img" src={image} alt="" sx={productPhoto(1)} />
         ) : (
           <ImagePlaceholder category={product.category} iconSize={36} />
         )}

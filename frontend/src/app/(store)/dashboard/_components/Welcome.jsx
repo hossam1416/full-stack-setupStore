@@ -26,12 +26,18 @@ const PHOTOS = [
 ];
 const PHOTO_SECONDS = 6; // how long each photo stays
 const FADE_SECONDS = 1.2;
+// How blurred the photo is in the empty space beside the card (light mode: less, so the
+// brightened photo keeps some shape; dark mode: more)
+const SIDE_BLUR_LIGHT_PX = 24;
+const SIDE_BLUR_DARK_PX = 48;
 
 // Top of the dashboard: greeting + shortcuts over a slideshow of setups, then a strip
 // with the user's numbers (they count up), then the latest order.
+// Behind the card, the same photo fills the empty space on both sides of the screen, blurred.
 // `overview` comes from the page (null while loading).
 export default function Welcome({ overview }) {
   const { user } = useAuth();
+  const [current, setCurrent] = useSlideshow();
 
   const stats = [
     { label: "In cart", value: overview?.cartItems, href: "/cart" },
@@ -49,89 +55,91 @@ export default function Welcome({ overview }) {
   ];
 
   return (
-    <Box
-      sx={{
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        bgcolor: "background.paper",
-        overflow: "hidden",
-      }}
-    >
+    <Box sx={{ position: "relative" }}>
+      <SideGlow current={current} />
       <Box
         sx={{
           position: "relative",
-          display: "flex",
-          alignItems: "center",
-          minHeight: { xs: 300, md: 380 },
-          p: { xs: 3, md: 5 },
-          pb: { xs: 6, md: 6 }, // room for the photo dots
-          bgcolor: "grey.900",
-        }}
-      >
-        <Slideshow />
-
-        <Box sx={{ position: "relative" }}>
-          <Typography
-            variant="h3"
-            sx={{ fontSize: { xs: 28, md: 40 }, color: "common.white", mt: 0.5, mb: 3 }}
-          >
-            {greeting()}, {user?.username}.
-          </Typography>
-          <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", rowGap: 1.5 }}>
-            <Button
-              component={Link}
-              href="/products"
-              variant="contained"
-              endIcon={<ArrowForwardIcon />}
-            >
-              Browse the shop
-            </Button>
-            <Button
-              component={Link}
-              href="/builder"
-              variant="outlined"
-              sx={{
-                color: "common.white",
-                borderColor: PHOTO_OUTLINE,
-                "&:hover": { borderColor: "common.white", bgcolor: PHOTO_HOVER },
-              }}
-            >
-              Open PC Builder
-            </Button>
-          </Stack>
-        </Box>
-      </Box>
-
-      {/* The user's numbers: a full-width strip under the photos */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" },
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 1,
+          bgcolor: "background.paper",
           overflow: "hidden",
-          // lines between the cells (the -1px hides the ones on the outer edge)
-          "& > *": { borderLeft: HAIRLINE, borderTop: HAIRLINE, ml: "-1px", mt: "-1px" },
         }}
       >
-        {stats.map((stat) => (
-          <StatCell key={stat.label} {...stat} />
-        ))}
-      </Box>
+        <Box
+          sx={{
+            position: "relative",
+            display: "flex",
+            alignItems: "center",
+            minHeight: { xs: 300, md: 380 },
+            p: { xs: 3, md: 5 },
+            pb: { xs: 6, md: 6 }, // room for the photo dots
+            bgcolor: "grey.900",
+          }}
+        >
+          <Slideshow current={current} onPick={setCurrent} />
 
-      {overview?.lastOrder && <LastOrder order={overview.lastOrder} />}
+          <Box sx={{ position: "relative" }}>
+            <Typography
+              variant="h3"
+              sx={{ fontSize: { xs: 28, md: 40 }, color: "common.white", mt: 0.5, mb: 3 }}
+            >
+              {greeting()}, {user?.username}.
+            </Typography>
+            <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", rowGap: 1.5 }}>
+              <Button
+                component={Link}
+                href="/products"
+                variant="contained"
+                endIcon={<ArrowForwardIcon />}
+              >
+                Browse the shop
+              </Button>
+              <Button
+                component={Link}
+                href="/builder"
+                variant="outlined"
+                sx={{
+                  color: "common.white",
+                  borderColor: PHOTO_OUTLINE,
+                  "&:hover": { borderColor: "common.white", bgcolor: PHOTO_HOVER },
+                }}
+              >
+                Open PC Builder
+              </Button>
+            </Stack>
+          </Box>
+        </Box>
+
+        {/* The user's numbers: a full-width strip under the photos */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" },
+            overflow: "hidden",
+            // lines between the cells (the -1px hides the ones on the outer edge)
+            "& > *": { borderLeft: HAIRLINE, borderTop: HAIRLINE, ml: "-1px", mt: "-1px" },
+          }}
+        >
+          {stats.map((stat) => (
+            <StatCell key={stat.label} {...stat} />
+          ))}
+        </Box>
+
+        {overview?.lastOrder && <LastOrder order={overview.lastOrder} />}
+      </Box>
     </Box>
   );
 }
 
-// The photos, stacked: the current one fades in and slowly zooms, the others wait
-// (already loaded, so a change never shows an empty frame). On top: a dark scrim so
-// the text reads. Dots pick a photo.
-// With reduced motion: the first photo only, no zoom.
-function Slideshow() {
+// Which photo is shown (the card and the glow beside it show the same one).
+// A timeout, not an interval: picking a photo with a dot restarts the wait.
+// With reduced motion: the first photo only.
+function useSlideshow() {
   const reduceMotion = useReducedMotion();
   const [current, setCurrent] = useState(0);
 
-  // A timeout, not an interval: picking a photo with a dot restarts the wait
   useEffect(() => {
     if (reduceMotion) return;
     const timer = setTimeout(
@@ -140,6 +148,69 @@ function Slideshow() {
     );
     return () => clearTimeout(timer);
   }, [current, reduceMotion]);
+
+  return [current, setCurrent];
+}
+
+// Behind the card, from one edge of the screen to the other: the current photo, very
+// blurred, fading out at the top and bottom. It only shows in the empty space on both
+// sides (the card covers the middle), so the page around the card takes its colors.
+function SideGlow({ current }) {
+  return (
+    <Box
+      aria-hidden
+      sx={(theme) => ({
+        position: "absolute",
+        top: -48,
+        bottom: -48,
+        left: "calc(50% - 50vw)",
+        width: "100vw",
+        overflow: "hidden",
+        pointerEvents: "none",
+        // Light mode: the photos are dark, and a dark blur on a light page looks like a gray
+        // stain. Brighter and more saturated, it keeps only the photo's colors (the red and
+        // orange of the lights). Dark mode shows the photo as it is.
+        opacity: 0.45,
+        filter: "saturate(1.9) brightness(1.7)",
+        "--side-blur": `${SIDE_BLUR_LIGHT_PX}px`,
+        maskImage: "linear-gradient(to bottom, transparent, black 18%, black 82%, transparent)",
+        ...theme.applyStyles("dark", {
+          opacity: 0.7,
+          filter: "none",
+          "--side-blur": `${SIDE_BLUR_DARK_PX}px`,
+        }),
+      })}
+    >
+      {PHOTOS.map((src, i) => (
+        <motion.div
+          key={src}
+          // scaled up so the blurred edges stay outside the screen
+          style={{ position: "absolute", inset: 0, scale: 1.2, filter: "blur(var(--side-blur))" }}
+          initial={false}
+          animate={{ opacity: i === current ? 1 : 0 }}
+          transition={{ duration: FADE_SECONDS }}
+        >
+          {/* same size as the card's photos, so the browser reuses the same file */}
+          <Image
+            src={src}
+            alt=""
+            fill
+            loading="eager"
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            style={{ objectFit: "cover" }}
+          />
+        </motion.div>
+      ))}
+    </Box>
+  );
+}
+
+// The photos, stacked: the current one fades in and slowly zooms, the others wait
+// (already loaded, so a change never shows an empty frame). On top: a dark scrim so
+// the text reads. Dots pick a photo.
+// With reduced motion: no zoom.
+function Slideshow({ current, onPick }) {
+  const reduceMotion = useReducedMotion();
 
   return (
     <>
@@ -189,7 +260,7 @@ function Slideshow() {
           {PHOTOS.map((src, i) => (
             <ButtonBase
               key={src}
-              onClick={() => setCurrent(i)}
+              onClick={() => onPick(i)}
               aria-label={`Photo ${i + 1} of ${PHOTOS.length}`}
               aria-current={i === current}
               sx={{

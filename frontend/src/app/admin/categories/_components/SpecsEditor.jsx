@@ -20,7 +20,7 @@ const COMPARE = [
 
 // While editing, options are kept as one text ("AM4, AM5") so typing a comma doesn't
 // jump around. toSpecs() turns them back into a list before saving.
-export const EMPTY_SPEC = { name: "", type: "text", unit: "", options: "", compare: "none" };
+const EMPTY_SPEC = { name: "", type: "text", unit: "", options: "", compare: "none" };
 
 // Category specification (from the API) -> editable row
 export const toRow = (spec) => ({

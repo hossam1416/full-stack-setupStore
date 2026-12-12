@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Box, Container, LinearProgress, Skeleton, Typography } from "@mui/material";
 import { useApi } from "@/hooks/useApi";
 import { buildService } from "@/services/buildService";
 import MonoLabel from "@/components/MonoLabel";
 import QuestionStep, { ExtrasStep } from "./_components/QuestionStep";
+import ReviewStep from "./_components/ReviewStep";
 import Results from "./_components/Results";
 
 // Same rule as the backend (builderProfile.js): a question is shown when every question
@@ -15,15 +16,35 @@ const isShown = (question, answers) =>
     [answers[id]].flat().some((a) => [wanted].flat().includes(a)),
   );
 
+// The answers so far, kept in the browser so a refresh doesn't start over
+const SAVED_KEY = "builderAnswers";
+
+function readSaved() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED_KEY)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // /builder/recommend: one question per screen (the next ones depend on the answers),
-// then a last screen of optional preferences, then up to 3 builds.
+// then a screen of optional preferences, then a summary of every answer (each one can be
+// changed from there), then up to 3 builds.
 export default function RecommendPage() {
   const { data: questions, error } = useApi(() => buildService.questions());
-  const [answers, setAnswers] = useState({ budget: 1000 });
-  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState(() => readSaved()?.answers ?? { budget: 1000 });
+  const [step, setStep] = useState(() => readSaved()?.step ?? 0);
   const [result, setResult] = useState(null); // { results, notes, missing }
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify({ answers, step }));
+    } catch {
+      // storage blocked (private mode...): just not remembered
+    }
+  }, [answers, step]);
 
   if (error)
     return (
@@ -41,12 +62,21 @@ export default function RecommendPage() {
   // Recomputed on every answer: choosing "Gaming" brings the game questions in
   const main = questions.filter((q) => q.group !== "extra" && isShown(q, answers));
   const extras = questions.filter((q) => q.group === "extra" && isShown(q, answers));
-  const total = main.length + 1; // + the extras screen
-  const onExtras = step >= main.length;
+  // Steps: the main questions, then the extras screen, then the summary
+  const extrasStep = main.length;
+  const reviewStep = main.length + 1;
+  const total = main.length + 2;
+  // A saved step can be past the end when the answers changed the questions
+  const current = Math.min(step, reviewStep);
 
-  const answer = (id, value) => setAnswers((current) => ({ ...current, [id]: value }));
-  const next = () => setStep((s) => Math.min(s + 1, main.length));
-  const back = () => setStep((s) => Math.max(s - 1, 0));
+  const answer = (id, value) => setAnswers((all) => ({ ...all, [id]: value }));
+  const next = () => setStep(Math.min(current + 1, reviewStep));
+  const back = () => setStep(Math.max(current - 1, 0));
+  // From the summary: back to the screen of that question
+  const edit = (question) => {
+    const index = main.findIndex((q) => q.id === question.id);
+    setStep(index >= 0 ? index : extrasStep);
+  };
 
   async function submit() {
     setSending(true);
@@ -73,13 +103,17 @@ export default function RecommendPage() {
     <Page>
       <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
         <MonoLabel>
-          Question {Math.min(step + 1, total)} of {total}
+          {current === reviewStep
+            ? "Summary"
+            : current === extrasStep
+              ? "Preferences"
+              : `Question ${current + 1} of ${main.length}`}
         </MonoLabel>
-        {onExtras && <MonoLabel>optional</MonoLabel>}
+        {current === extrasStep && <MonoLabel>optional</MonoLabel>}
       </Box>
       <LinearProgress
         variant="determinate"
-        value={((step + 1) / total) * 100}
+        value={((current + 1) / total) * 100}
         sx={{ mb: 4, height: 4, borderRadius: 2 }}
       />
 
@@ -89,23 +123,31 @@ export default function RecommendPage() {
         </Alert>
       )}
 
-      {onExtras ? (
+      {current === reviewStep ? (
+        <ReviewStep
+          questions={[...main, ...extras]}
+          answers={answers}
+          onEdit={edit}
+          onBack={back}
+          onSubmit={submit}
+          sending={sending}
+        />
+      ) : current === extrasStep ? (
         <ExtrasStep
           questions={extras}
           answers={answers}
           onAnswer={answer}
           onBack={back}
-          onSubmit={submit}
-          sending={sending}
+          onNext={next}
         />
       ) : (
         <QuestionStep
-          key={main[step].id}
-          question={main[step]}
-          value={answers[main[step].id]}
-          onAnswer={(value) => answer(main[step].id, value)}
+          key={main[current].id}
+          question={main[current]}
+          value={answers[main[current].id]}
+          onAnswer={(value) => answer(main[current].id, value)}
           onNext={next}
-          onBack={step > 0 ? back : null}
+          onBack={current > 0 ? back : null}
         />
       )}
     </Page>
