@@ -119,8 +119,8 @@ export default function Header() {
   );
 }
 
-// A top-bar link. On hover a blue line fills in along the top edge (left to right)
-// and the background gets a light blue tint. The current page keeps the full line.
+// A top-bar link. On hover a red line fills in along the bottom edge (left to right)
+// and the background gets a light red tint. The current page keeps the full line.
 // Inside the shop menu, the same look stays while the menu is open (data-open).
 function NavLink({ label, href, active, menu }) {
   const highlighted = {
@@ -149,7 +149,7 @@ function NavLink({ label, href, active, menu }) {
         "&::before": {
           content: '""',
           position: "absolute",
-          top: 0,
+          bottom: 0,
           left: 0,
           right: 0,
           height: 2,

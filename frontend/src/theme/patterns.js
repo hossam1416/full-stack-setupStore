@@ -30,9 +30,11 @@ export const productPhoto = (padding = 1) => ({
 
 // Uploaded images (Cloudinary URLs) are product photos on white; images from public/ are
 // setup photos. A tile crops a setup photo to fill it, but shows a product photo whole.
+// An uploaded setup photo has "c_fill" in its URL (Cloudinary crops it to the tile's shape):
+//   .../upload/c_fill,g_auto,ar_16:9,w_900,f_auto,q_auto/...
 export const isProductPhoto = (src) => /^https?:\/\//.test(src ?? "");
 export const tilePhotoStyle = (src) =>
-  isProductPhoto(src)
+  isProductPhoto(src) && !src.includes("/c_fill")
     ? { objectFit: "contain", backgroundColor: "#fff", padding: "6%", boxSizing: "border-box" }
     : { objectFit: "cover" };
 

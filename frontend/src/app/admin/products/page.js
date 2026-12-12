@@ -14,6 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import SearchIcon from "@mui/icons-material/Search";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { useApi } from "@/hooks/useApi";
@@ -94,6 +95,17 @@ export default function AdminProductsPage() {
           placeholder="Search by name or brand, then press Enter"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          slotProps={{
+            input: {
+              endAdornment: (
+                // Enter needs this button too: the category menu holds a hidden input, and
+                // browsers don't submit a form with two inputs and no submit button
+                <IconButton type="submit" size="small" edge="end" aria-label="Search products">
+                  <SearchIcon fontSize="small" />
+                </IconButton>
+              ),
+            },
+          }}
         />
         <TextField
           select
