@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Box, Button, ButtonBase, Container, Drawer, Typography } from "@mui/material";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useApi } from "@/hooks/useApi";
 import { buildService } from "@/services/buildService";
 import MonoLabel from "@/components/MonoLabel";
@@ -192,6 +193,25 @@ export default function ManualBuilderPage() {
         sx={{ display: { lg: "none" } }}
         slotProps={{ paper: { sx: { maxHeight: "85vh" } } }}
       >
+        {/* a clear way back to the parts list (tapping outside the sheet also closes it) */}
+        <Box
+          sx={{
+            position: "sticky",
+            top: 0,
+            zIndex: 1,
+            bgcolor: "background.paper",
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Button
+            startIcon={<ArrowBackIcon />}
+            onClick={() => setSheetOpen(false)}
+            sx={{ m: 0.5, color: "text.primary" }}
+          >
+            Back to parts
+          </Button>
+        </Box>
         {panel}
       </Drawer>
     </Container>

@@ -25,11 +25,20 @@ export default function SectionHeading({
   if (centered) {
     return (
       <Box sx={{ mb: small ? 3 : { xs: 4, md: 6 }, textAlign: "center" }}>
-        {/* 3 columns: empty | title box | action, so the box stays in the middle */}
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center" }}>
-          <span />
+        {/* 3 columns: empty | title box | action, so the box stays in the middle.
+            On phones there is no room beside the title: the action goes under it */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr auto 1fr" },
+            alignItems: "center",
+            justifyItems: { xs: "center", sm: "stretch" },
+            rowGap: 1.5,
+          }}
+        >
+          <Box component="span" sx={{ display: { xs: "none", sm: "block" } }} />
           <TitleBox title={title} fontSize={titleSize} />
-          <Box sx={{ justifySelf: "end" }}>{action}</Box>
+          {action && <Box sx={{ justifySelf: { xs: "center", sm: "end" } }}>{action}</Box>}
         </Box>
         {subtitle && (
           <Typography

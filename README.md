@@ -1,345 +1,162 @@
 # SetupStore
 
-A full-stack e-commerce platform for PC components, built with **Next.js, Node.js, Express, MongoDB, and MUI**.
+A full-stack store for PC parts, gaming PCs and setup furniture, built around a **PC builder
+that checks every part against the others** and a **recommendation engine** that turns a short
+questionnaire into three ready-to-buy builds.
 
-SetupStore is a modern full-stack e-commerce application designed for selling PC components and helping users build compatible custom PCs. It provides a complete shopping experience including product browsing, search and filtering, authentication, cart management, orders, product comparison, and an interactive PC Builder with compatibility checking.
+**Live demo:** https://full-stack-setup-store.vercel.app
+&nbsp;·&nbsp; Demo account: `demo@setupstore.dev` / `Demo12345`
 
-**Live Demo:** https://full-stack-setup-store.vercel.app/
+> The backend runs on Render's free plan: the first request after a quiet period can take
+> about a minute while the server wakes up.
+
+![Dashboard](screenshots/dashboard.png)
 
 ## Screenshots
 
-### Home Page
-<img width="1920" height="1080" alt="Home Page" src="https://github.com/user-attachments/assets/036fae3b-de16-4249-93db-100031ee4bb2" />
+| | |
+|---|---|
+| ![PC builder in 3D](screenshots/builder-3d.png) **PC builder** (3D view) | ![Recommendation results](screenshots/recommend.png) **Recommendation results** |
+| ![Shop with filters](screenshots/shop.png) **Shop** with spec filters | ![Product page](screenshots/product.png) **Product page** |
+| ![Compare](screenshots/compare.png) **Compare** | ![Cart](screenshots/cart.png) **Cart** |
+| ![Admin dashboard](screenshots/admin.png) **Admin dashboard** | ![Dark mode](screenshots/dark.png) **Dark mode** |
 
-### Products Page
-<img width="1920" height="1080" alt="Products Page" src="https://github.com/user-attachments/assets/24f8468a-f20a-4b7a-8b81-1cd41788bb0a" />
+## Highlights
 
-### Product Details
-<img width="1920" height="1080" alt="Product Details" src="https://github.com/user-attachments/assets/f49a1fcc-e8a2-45ab-8dcc-fb280231d95d" />
+### PC builder
+- Built in the real order: motherboard first, then the CPU, cooler, memory, storage, graphics
+  card, power supply and case. Each step lists only the parts that fit what is already chosen,
+  and explains why the others don't.
+- **11 compatibility checks** on the server: CPU socket, memory type, cooler socket and the
+  CPU's heat, board size for the case, graphics card length, cooler height or radiator size,
+  M.2 / SATA storage, a display output (a GPU or integrated graphics), PSU size for the case,
+  and PSU wattage with headroom and the GPU maker's minimum.
+- A **2D blueprint** and a **3D model** of the build (React Three Fiber): parts drop into place,
+  the ones in conflict turn red and shake, and the power button boots the PC in a real order
+  (PSU, board, CPU, memory, storage, case fans, graphics card, airflow).
+- Performance and power: estimated wattage, CPU / GPU balance, and tips for the build.
+- Builds are kept as a draft in the browser and can be saved to the account.
 
-### Login
-<img width="1920" height="1080" alt="Login Page" src="https://github.com/user-attachments/assets/cbe4f31f-d35c-4434-ac49-35e5fb7d50a0" />
+### Recommendation engine
+1. A **branching questionnaire** (gaming, content creation, work, AI) served by the API. Every
+   question has a "not sure" answer.
+2. The answers become a **profile**: target speeds on absolute benchmark scales (GPU on a
+   3DMark Time Spy scale, CPU on Cinebench and a gaming score), how much each speed matters,
+   and minimum specs (VRAM, RAM, cores, storage).
+3. The engine tries **every CPU × GPU pair** with the cheapest sound platform around it
+   (board, cooler, RAM, SSD, PSU, case that all fit together) and scores it: first reach the
+   targets, then extra speed is worth less, so the money goes into a balanced build.
+4. Up to three builds: **Save money**, **Best for your budget**, and **Worth the extra**
+   (or **Most powerful for your budget** when the need costs far less than the budget).
+   Every part comes with the reason it was chosen.
 
-### Shopping Cart
-<img width="1920" height="1080" alt="Shopping Cart" src="https://github.com/user-attachments/assets/5aa7bcee-a49e-4c35-a222-e95a44fb458b" />
+It is covered by **expert scenario tests**: "a 4K gamer gets a high-end card", "office work
+gets integrated graphics", "an esports player gets a fast gaming CPU, not a 24-core chip"...
 
-### Product Comparison
-<img width="1920" height="1080" alt="Compare Page" src="https://github.com/user-attachments/assets/c5021bd9-410b-4237-a486-8eac927ceec3" />
+### Store
+- Sections (PC parts, gaming PCs, furniture...) and categories created by the admin, each
+  category with its own **specification schema** (text, number, select, multi-select).
+- Shop filters built from those specs (socket, VRAM, wattage...), search, sort and pages.
+- Product comparison (up to 4, with the better value highlighted), favorites, cart with undo,
+  checkout (cash on delivery) and order tracking.
+- Light and dark theme.
 
-### PC Builder
-<img width="1920" height="1080" alt="PC Builder" src="https://github.com/user-attachments/assets/de6e18db-e5c5-4fcd-ad90-cb286159b9c3" />
+### Admin
+- Dashboard: revenue, orders by status, latest orders, low stock.
+- Products, categories (with their spec schema), sections and orders.
+- Product photos uploaded to **Cloudinary**.
 
-### Admin Dashboard
-<img width="1920" height="1080" alt="Admin Dashboard" src="https://github.com/user-attachments/assets/a1b8fcb9-2fdf-4331-a9d9-a0ada9b357de" />
+### Security and reliability
+- Passwords hashed with bcrypt; JWT sessions valid 7 days. Changing the password **logs out
+  every other device**, and an expired session sends the user back to the login page.
+- Rate limits on login, register and password reset; reset links are single-use, stored
+  hashed, valid 15 minutes.
+- Placing an order is a **MongoDB transaction**: stock taken, order created and cart emptied
+  all together, so two buyers can never take the same last unit.
+- Inputs validated on the server (types, NoSQL operators, spec values against the category).
 
-## Features
+## Tech stack
 
-### Authentication
-- User registration and login
-- JWT authentication with protected routes
-- Password reset / forgot password
-- Role-based authorization (customer and admin)
-- Persistent authentication using local storage
-
-### Products
-Users can browse, search, and filter products by category, minimum price, and maximum price; view product details, specifications, and stock availability; add products to the cart; and compare products. Product listing supports pagination for large catalogs.
-
-### Product Import
-Administrators can bulk-import products using a JSON file instead of creating them one by one. Example structure:
-
-```json
-[
-  {
-    "name": "Intel Core i9-14900K",
-    "description": "High-performance Intel processor.",
-    "price": 549.99,
-    "category": "CPU",
-    "brand": "Intel",
-    "stock": 20,
-    "images": [
-      "https://placehold.co/600x400/2b2d42/ffffff?text=Intel+Core+i9-14900K"
-    ],
-    "specs": {
-      "socket": "LGA1700",
-      "cores": 24,
-      "threads": 32
-    }
-  }
-]
-```
-
-### Shopping Cart
-Authenticated users each have their own cart and can add, update, or remove items, view the cart total, and proceed to checkout.
-
-### Orders
-Orders are created from the cart, and the price at time of purchase is stored via `priceAtPurchase` so historical orders aren't affected by later price changes. Users can view their own orders; admins can view and manage all orders.
-
-### Product Comparison
-Authenticated users can select multiple products and compare their specifications side by side.
-
-### PC Builder
-The interactive PC Builder lets users select a CPU, motherboard, RAM, GPU, storage, PSU, and case, and calculates the total price of the build. It also checks component compatibility:
-
-- **CPU ↔ Motherboard** — verifies the CPU socket matches the motherboard socket (e.g. LGA1700 ↔ LGA1700)
-- **RAM ↔ Motherboard** — verifies the RAM type is supported by the motherboard (e.g. DDR5 ↔ DDR5)
-- **PSU ↔ System** — verifies the PSU wattage meets the build's requirements (e.g. 750W PSU for a 650W required load)
-
-### Admin Features
-Admins have access to a dashboard for managing products (create, edit, delete, bulk import), categories, and orders, all protected by role-based authorization.
-
-## Test Accounts
-
-| Role | Email | Password |
-|------|-------|----------|
-| Customer | *customer@setupstore.demo* | *Customer@Setup2026* |
-| Admin | *admin@setupstore.demo* | *admin@setupstore.demo* |
-
-These credentials are for demonstration/testing only — do not use real passwords or production credentials in this README.
-
-## Tech Stack
-
-**Frontend:** Next.js, React, JavaScript, Material UI (MUI), Next.js App Router, Context API, Fetch API, JWT authentication
-
-**Backend:** Node.js, Express.js, MongoDB, Mongoose, JSON Web Tokens (JWT), bcrypt
-
-**Tools:** Git, GitHub, npm, VS Code
+| | |
+|---|---|
+| **Frontend** | Next.js 16 (App Router), React 19, Material UI 9, Framer Motion, React Three Fiber / three.js |
+| **Backend** | Node.js, Express 5, MongoDB with Mongoose 9, JWT, bcrypt, Multer, Nodemailer |
+| **Services** | MongoDB Atlas, Cloudinary (images), Vercel (frontend), Render (backend) |
+| **Quality** | `node:test` (76 tests), ESLint, Prettier |
 
 ## Architecture
 
-SetupStore follows a separated frontend/backend architecture: the Next.js frontend communicates with the Express backend over a REST API, and the backend communicates with MongoDB via Mongoose.
-
-## Project Structure
-
-```
-SetupStore/
-├── setupstore-frontend/
-│   ├── app/
-│   │   ├── admin/
-│   │   ├── builder/
-│   │   ├── cart/
-│   │   ├── checkout/
-│   │   ├── compare/
-│   │   ├── forgot-password/
-│   │   ├── login/
-│   │   ├── register/
-│   │   ├── reset-password/
-│   │   └── ...
-│   ├── components/
-│   ├── context/
-│   │   └── AuthContext.js
-│   ├── lib/
-│   │   ├── api.js
-│   │   └── useAddToCart.js
-│   └── ...
-├── setupstore-backend/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── config/
-│   ├── server.js
-│   └── ...
-└── README.md
+```mermaid
+flowchart LR
+  Browser["Next.js frontend<br/>(Vercel)"] -- "REST API + JWT" --> API["Express API<br/>(Render)"]
+  API --> DB[("MongoDB Atlas")]
+  API --> CDN["Cloudinary<br/>(product photos)"]
+  API --> Mail["Gmail SMTP<br/>(password reset)"]
+  Browser -- "photos" --> CDN
 ```
 
-## Database Models
+Inside the API, the builder logic is plain functions with no database access, which is what
+makes it easy to test:
 
-**User** — username, email, password, role (`customer` | `admin`), timestamps
-
-**Product** — name, slug, description, price, category, brand, specs, images, stock, timestamps
-
-**Category** — name, slug, description
-
-**Cart** — user, items (product, quantity)
-
-**Order** — user, items (product, quantity, priceAtPurchase), totalPrice, status, timestamps
-
-**Build** — user, name, cpu, motherboard, ram, gpu, storage, psu, case, totalPrice
-
-## API Overview
-
-**Authentication**
 ```
-POST /api/auth/register
-POST /api/auth/login
-GET  /api/auth/me
+answers ──> builderProfile ──> recommender ──> 3 builds
+                                   │
+parts ─────> compatibility (11 checks) · performance (scores, power)
 ```
 
-**Products**
-```
-GET    /api/products
-GET    /api/products/:id
-POST   /api/products
-PUT    /api/products/:id
-DELETE /api/products/:id
-```
-Supports `search`, `category`, `minPrice`, `maxPrice`, `page`, and `limit` query params, e.g. `GET /api/products?search=intel&page=1&limit=12`.
+## Project structure
 
-**Categories**
 ```
-GET  /api/categories
-POST /api/categories
-PUT  /api/categories/:id
-```
-
-**Cart**
-```
-GET    /api/cart
-POST   /api/cart
-PUT    /api/cart/:id
-DELETE /api/cart/:id
+backend/
+  controllers/    one per resource (products, orders, builder...)
+  models/         Mongoose schemas
+  routes/         Express routers
+  middleware/     auth, errors, uploads, rate limits
+  utils/          builder engine: builderProfile, recommender, compatibility, performance
+  scripts/        seed data (126 PC parts and more) and the seed script
+  tests/          unit and scenario tests
+frontend/src/
+  app/            pages (App Router): (auth), (store), admin
+  components/     shared components
+  context/        auth, cart / favorites, compare
+  services/       one file per API resource
+  theme/          MUI theme and shared styles
 ```
 
-**Orders**
-```
-POST /api/orders
-GET  /api/orders
-GET  /api/orders/:id
-GET  /api/orders/admin/all
-```
+## Run it locally
 
-**Compare**
-```
-GET /api/compare
-```
+**Requirements:** Node.js 20+, a MongoDB database that supports transactions (MongoDB Atlas,
+even the free tier, or a local replica set).
 
-## Environment Variables
-
-Create a `.env` file inside the backend:
-
-```env
-PORT=5000
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-FRONTEND_URL=http://localhost:3000
-```
-
-For the frontend, set the API URL in `lib/api.js`:
-
-```javascript
-const API_URL = "http://localhost:5000/api";
-```
-
-Never commit your `.env` file to GitHub. Add it to `.gitignore`:
-
-```gitignore
-.env
-.env.local
-node_modules/
-.next/
-```
-
-## Installation
-
-Clone the repository:
+**1. Backend**
 
 ```bash
-git clone [ADD YOUR GITHUB REPOSITORY URL]
-cd SetupStore
-```
-
-### Backend Setup
-
-```bash
-cd setupstore-backend
+cd backend
 npm install
+npm run seed    # sections, categories, products and the two demo accounts
+npm run dev     # http://localhost:5000
 ```
 
-Create your `.env` file as shown above, then start the server:
+`backend/.env`:
+
+| Variable | |
+|---|---|
+| `MONGO_URI` | MongoDB connection string |
+| `JWT_SECRET` | any long random string |
+| `FRONTEND_URL` | `http://localhost:3000` (CORS and the reset-password link) |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | photo uploads from the admin (optional) |
+| `EMAIL_USER`, `EMAIL_PASS` | Gmail address and app password for password reset emails (optional) |
+
+**2. Frontend**
 
 ```bash
-npm run dev
-```
-
-The backend runs on `http://localhost:5000`.
-
-### Frontend Setup
-
-```bash
-cd setupstore-frontend
+cd frontend
 npm install
-npm run dev
+npm run dev     # http://localhost:3000
 ```
 
-The frontend runs on `http://localhost:3000`.
+`frontend/.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:5000/api`
 
-## Testing
+**Tests:** `cd backend && npm test`
 
-Use the test accounts above to try the app. A typical flow: register or log in, browse and filter products, open a product, add it to the cart, check out, and view your order.
-
-To test the PC Builder: select a CPU, motherboard, RAM, GPU, storage, PSU, and case, then check the compatibility results and total price.
-
-To test admin features: log in as admin, open the dashboard, manage products (including bulk import), categories, and orders.
-
-## Product Import
-
-To import products in bulk: log in as an admin, open the admin dashboard, go to product management, select the JSON import option, and upload a valid JSON file. The products are then processed and added to the catalog.
-
-## Security
-
-- Password hashing with bcrypt
-- JWT-based authentication with protected API routes
-- Admin-only middleware and role-based authorization
-- Secrets kept in environment variables, `.env` excluded from Git
-
-## Responsive Design
-
-The frontend is built with Material UI and responsive layouts to work across desktop, laptop, tablet, and mobile.
-
-## Main Pages
-
-```
-/
-├── Home
-├── Shop / Products
-├── Product Details
-├── Login
-├── Register
-├── Forgot Password
-├── Reset Password
-├── Cart
-├── Checkout
-├── Orders
-├── Compare
-├── PC Builder
-└── Admin
-    ├── Dashboard
-    ├── Products
-    ├── Categories
-    └── Orders
-```
-
-## Development
-
-This project was built to practice and demonstrate React and Next.js App Router development, a Node.js/Express REST API, MongoDB/Mongoose, JWT authentication and role-based authorization, CRUD operations, state management, responsive UI development, and PC component compatibility logic.
-
-## Future Improvements
-
-- Online payment integration
-- Product reviews and ratings
-- Wishlist
-- Advanced product recommendations
-- Better image hosting
-- Cloud deployment
-- Email service integration
-- Advanced admin analytics and sales reports
-- Inventory notifications
-- More advanced PC compatibility rules
-- Order tracking
-- User profile management
-- Discount and coupon system
-
-## Important Notes
-
-This project is intended as a full-stack software development project and demonstration. It uses test/demo data and should be configured with production-grade security and infrastructure before being used as a real commercial store. Do not expose `.env`, `JWT_SECRET`, MongoDB credentials, production passwords, or private API keys.
-
-## Author
-
-**Hossam Abuhmada**
-
-GitHub: https://github.com/hossam1416 
-LinkedIn: https://www.linkedin.com/in/hossam-abuhamda-45238a330/
-
-## License
-
-This project is for educational and portfolio purposes. Add your preferred license here (e.g. MIT License).
+The full API reference is in [backend/README.md](backend/README.md).
