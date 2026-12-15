@@ -1,18 +1,7 @@
-// Fills the database with demo data: sections, categories, products, users and orders.
-//
-//   npm run seed             only runs when the store is empty
-//   npm run seed -- --force  deletes the store data first (sections, categories, products,
-//                            orders, carts, saved builds)
-//   npm run seed -- --add    adds only the sections, categories and products that don't
-//                            exist yet (matched by name). Deletes nothing, adds no orders.
-//   npm run seed -- --update like --add, and also brings the existing PC parts up to date:
-//                            builder categories get any new builder spec, and products get
-//                            the specs of seedData.js. Price, stock, sales and photos are
-//                            kept (the admin may have changed them). Deletes nothing.
-// Users are never deleted: the demo accounts are added next to existing ones.
-//
-// The data lives in seedData.js. Products are validated with the same rules as the API,
-// so the script stops with a clear message if a spec doesn't match its category.
+// npm run seed              fill an empty store
+// npm run seed -- --force   delete the store data first
+// npm run seed -- --add     add only what is missing
+// npm run seed -- --update  like --add, and update the specs of the PC parts
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
@@ -28,7 +17,6 @@ import { SECTIONS, CATEGORIES, PRODUCTS, USERS, ORDERS, SHIPPING_ADDRESS } from 
 
 dotenv.config();
 
-// Store data the seed replaces. Users are handled separately and never deleted.
 const STORE_MODELS = [Order, Cart, Build, Product, Category, Section];
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -42,7 +30,6 @@ async function main() {
 
   if (!addOnly) await clearStore(force);
 
-  // Each step reuses what already exists (same name) and creates the rest
   const sections = await createSections();
   const categories = await createCategories(sections, update);
   const products = await createProducts(categories, update);
@@ -55,7 +42,6 @@ async function main() {
   await printSummary();
 }
 
-// Refuses to touch a store that has data, unless --force is passed.
 async function clearStore(force) {
   const counts = await Promise.all(STORE_MODELS.map((model) => model.countDocuments()));
   const total = counts.reduce((a, b) => a + b, 0);
@@ -70,12 +56,10 @@ async function clearStore(force) {
   }
 
   await Promise.all(STORE_MODELS.map((model) => model.deleteMany({})));
-  // Favorites point to products that no longer exist
   await User.updateMany({}, { favorites: [] });
   console.log(`Deleted ${total} existing documents`);
 }
 
-// -> { "PC Parts": sectionDoc, ... }
 async function createSections() {
   const byName = {};
   for (const data of SECTIONS) {
@@ -85,9 +69,7 @@ async function createSections() {
   return byName;
 }
 
-// One by one (not insertMany) so the model hooks run: slugs and the builder specs.
-// update: an existing builder category is saved again, so the model adds the builder
-// specs it doesn't have yet (e.g. "Gaming Score")
+// one by one, because insertMany doesn't run the save hooks
 async function createCategories(sections, update) {
   const byName = {};
   let updated = 0;
@@ -105,8 +87,6 @@ async function createCategories(sections, update) {
   return byName;
 }
 
-// -> { "AMD Ryzen 5 5600": productDoc, ... }
-// update: existing products of builder categories get the specs of seedData.js
 async function createProducts(categories, update) {
   const byName = {};
   let created = 0;
@@ -124,7 +104,7 @@ async function createProducts(categories, update) {
       const existing = await Product.findOne({ name: product.name });
       if (existing) {
         if (update && category.builderSlot) {
-          // the stored specs first, so a spec the admin filled in and the seed doesn't know stays
+          // keep the specs that the admin added
           existing.specs = { ...existing.specs, ...product.specs };
           await existing.save();
           updated += 1;
@@ -142,8 +122,6 @@ async function createProducts(categories, update) {
   return byName;
 }
 
-// -> { admin: userDoc, demo: userDoc }
-// An account that already exists (same email) is reused as it is.
 async function createUsers() {
   const byName = {};
   for (const { password, ...data } of USERS) {
@@ -151,14 +129,12 @@ async function createUsers() {
       (await User.findOne({ email: data.email })) ??
       (await User.create({
         ...data,
-        password: await bcrypt.hash(password, 10), // same as the register endpoint
+        password: await bcrypt.hash(password, 10),
       }));
   }
   return byName;
 }
 
-// Creates the orders and applies them to the products like the order controller does:
-// stock goes down and `sold` goes up (cancelled orders don't count).
 async function createOrders(user, products) {
   for (const { daysAgo, status, items } of ORDERS) {
     const orderItems = items.map(([name, quantity]) => {
@@ -181,7 +157,7 @@ async function createOrders(user, products) {
       shippingAddress: SHIPPING_ADDRESS,
     });
 
-    // Backdate it (timestamps: false stops Mongoose from overwriting the dates)
+    // old dates, so the orders don't all look new
     const date = new Date(Date.now() - daysAgo * DAY);
     await Order.updateOne({ _id: order._id }, { createdAt: date, updatedAt: date }, { timestamps: false });
 

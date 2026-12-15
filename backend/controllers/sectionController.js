@@ -1,13 +1,11 @@
 import Section from "../models/Section.js";
 import Category from "../models/Category.js";
 
-// GET /api/sections: every section, in the shop's order
 export const getSections = async (req, res) => {
   const sections = await Section.find().sort({ order: 1, name: 1 });
   res.status(200).json(sections);
 };
 
-// POST /api/sections  { name, description?, image?, order? }
 export const createSection = async (req, res) => {
   const { name, description, image, order } = req.body ?? {};
 
@@ -15,7 +13,6 @@ export const createSection = async (req, res) => {
     return res.status(400).json({ message: "Please provide section name" });
   }
 
-  // A duplicate name throws code 11000, which the error middleware turns into 409
   const section = await Section.create({
     name: name.trim(),
     description,
@@ -26,7 +23,6 @@ export const createSection = async (req, res) => {
   res.status(201).json(section);
 };
 
-// PUT /api/sections/:id: only the fields sent are changed
 export const updateSection = async (req, res) => {
   const { name, description, image, order } = req.body ?? {};
 
@@ -51,7 +47,6 @@ export const updateSection = async (req, res) => {
   res.status(200).json(updatedSection);
 };
 
-// DELETE /api/sections/:id
 export const deleteSection = async (req, res) => {
   const section = await Section.findById(req.params.id);
 
@@ -59,7 +54,6 @@ export const deleteSection = async (req, res) => {
     return res.status(404).json({ message: "Section not found" });
   }
 
-  // A section that still has categories can't be deleted
   const categoriesCount = await Category.countDocuments({
     section: section._id,
   });

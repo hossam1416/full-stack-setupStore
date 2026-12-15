@@ -9,7 +9,6 @@ import { buildService } from "@/services/buildService";
 import MonoLabel from "@/components/MonoLabel";
 import BuildCard from "./_components/BuildCard";
 
-// /account/builds: the PC builds the user saved from the builder, newest first.
 export default function SavedBuildsPage() {
   const { data, loading, error } = useApi(() => buildService.list());
   const [deletedIds, setDeletedIds] = useState([]);
@@ -44,7 +43,6 @@ export default function SavedBuildsPage() {
   return (
     <Box sx={{ display: "grid", gap: 2 }}>
       {deleteError && <Alert severity="error">{deleteError}</Alert>}
-      {/* a deleted build fades out, the ones below slide up */}
       <AnimatePresence initial={false}>
         {builds.map((build) => (
           <motion.div

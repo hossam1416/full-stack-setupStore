@@ -6,8 +6,7 @@ import { getSpecsError } from "../utils/productValidation.js";
 
 const resolveSection = (input) => findBySlugOrId(Section, input);
 
-// Lists the products whose specs no longer fit the category's specifications
-// (e.g. after the admin changed a spec type or removed an option)
+// products that don't match the specs of the category anymore
 const findBrokenProducts = async (category) => {
   const products = await Product.find({ category: category._id })
     .select("name specs")
@@ -18,16 +17,12 @@ const findBrokenProducts = async (category) => {
     .filter((p) => p.error);
 };
 
-// GET /api/categories, optionally filtered:
-//   ?section=pc-parts   categories of one section (slug or id)
-//   ?builderSlot=cpu    the category linked to a PC builder slot
 export const getCategories = async (req, res) => {
   const { section, builderSlot } = req.query;
   const filter = {};
 
   if (section) {
     const sectionDoc = await resolveSection(section);
-    // Unknown section: an empty list, not every category
     if (!sectionDoc) return res.status(200).json([]);
     filter.section = sectionDoc._id;
   }
@@ -43,7 +38,6 @@ export const getCategories = async (req, res) => {
   res.status(200).json(categories);
 };
 
-// POST /api/categories  { name, section, builderSlot?, description?, image?, specifications? }
 export const createCategory = async (req, res) => {
   const {
     name,
@@ -71,8 +65,6 @@ export const createCategory = async (req, res) => {
     return res.status(400).json({ message: "Specifications must be an array" });
   }
 
-  // The model validates builderSlot and each specification (type, options, unique names).
-  // A duplicate name or builder slot throws code 11000, which the error middleware turns into 409
   const category = await Category.create({
     name: name.trim(),
     description,
@@ -85,8 +77,6 @@ export const createCategory = async (req, res) => {
   res.status(201).json(category);
 };
 
-// PUT /api/categories/:id: only the fields sent are changed.
-// A spec change that would break existing products is refused, naming them.
 export const updateCategory = async (req, res) => {
   const { name, description, image, section, builderSlot, specifications } =
     req.body ?? {};
@@ -104,12 +94,11 @@ export const updateCategory = async (req, res) => {
     category.name = name.trim();
   }
 
-  // undefined means "leave as is", so an empty string can clear the description
+  // "" is allowed, so the admin can clear the description
   if (description !== undefined) {
     category.description = description;
   }
 
-  // Same for the image: "" removes it (the tile shows an icon)
   if (image !== undefined) {
     if (typeof image !== "string") {
       return res.status(400).json({ message: "Image must be a URL" });
@@ -125,7 +114,6 @@ export const updateCategory = async (req, res) => {
     category.section = sectionDoc._id;
   }
 
-  // null removes the link to the builder
   if (builderSlot !== undefined) {
     category.builderSlot = builderSlot;
   }
@@ -140,7 +128,7 @@ export const updateCategory = async (req, res) => {
   }
 
   if (specifications !== undefined || builderSlot !== undefined) {
-    // validate() runs the model hooks first, so the builder specs are already added here
+    // runs the model hooks before checking the products
     await category.validate();
 
     const broken = await findBrokenProducts(category);
@@ -160,7 +148,6 @@ export const updateCategory = async (req, res) => {
   res.status(200).json(updatedCategory);
 };
 
-// DELETE /api/categories/:id: refused while products use it
 export const deleteCategory = async (req, res) => {
   const category = await Category.findById(req.params.id);
 

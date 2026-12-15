@@ -9,13 +9,10 @@ import { buildProfile } from "../utils/builderProfile.js";
 import { recommend } from "../utils/recommender.js";
 import { scoreProducts } from "../utils/performance.js";
 
-// GET /api/builder/questions: the recommendation wizard, rendered by the frontend
 export const getQuestions = (req, res) => {
   res.status(200).json(BUILDER_QUESTIONS);
 };
 
-// POST /api/builder/recommend   body: { answers: { usage, budget, ... } }
-// answers -> profile (targets, what matters, minimums) -> up to 3 builds. Bad answers are a 400
 export const recommendBuild = async (req, res) => {
   const profile = buildProfile(req.body?.answers);
   const result = await recommend(profile);
@@ -31,9 +28,6 @@ export const recommendBuild = async (req, res) => {
   });
 };
 
-// POST /api/builder/check-compatibility   body: { components: { cpu, motherboard, ... } }
-// With a CPU and a GPU it also gives their gaming performance (0-100, the strongest in the
-// store = 100), so the page can show whether the build is balanced
 export const checkCompatibility = async (req, res) => {
   const parts = await loadSelectedParts(req.body?.components);
   const result = runChecks(parts);
@@ -52,9 +46,6 @@ export const checkCompatibility = async (req, res) => {
   res.status(200).json(result);
 };
 
-// POST /api/builder/options   body: { slot, components: { cpu, ... } }
-// Every product of one slot, cheapest first, each with `compatible` and the
-// `issues` it would cause with the parts already chosen
 export const getSlotOptions = async (req, res) => {
   const { slot, components } = req.body ?? {};
 
@@ -81,7 +72,6 @@ export const getSlotOptions = async (req, res) => {
   );
 };
 
-// GET /api/builder: my saved builds, newest first, with full products
 export const getBuilds = async (req, res) => {
   const builds = await Build.find({ user: req.user._id })
     .sort({ createdAt: -1 })
@@ -90,7 +80,6 @@ export const getBuilds = async (req, res) => {
   res.status(200).json(builds);
 };
 
-// POST /api/builder   body: { name, components: { cpu, motherboard, ... } }: save a build
 export const createBuild = async (req, res) => {
   const { name, components } = req.body ?? {};
 
@@ -104,12 +93,13 @@ export const createBuild = async (req, res) => {
     return res.status(400).json({ message: "Select at least one component" });
   }
 
-  // The price comes from the database, never from the client
+  // the price comes from the database, not from the user
   const totalPrice = Object.values(products).reduce((sum, product) => sum + product.price, 0);
 
   const build = await Build.create({
     user: req.user._id,
     name: name.trim(),
+    // save only the product ids: { cpu: id, gpu: id }
     components: Object.fromEntries(
       Object.entries(products).map(([slot, product]) => [slot, product._id]),
     ),
@@ -119,7 +109,6 @@ export const createBuild = async (req, res) => {
   res.status(201).json(build);
 };
 
-// DELETE /api/builder/:id: only my own builds
 export const deleteBuild = async (req, res) => {
   const build = await Build.findOneAndDelete({
     _id: req.params.id,

@@ -4,9 +4,7 @@ import { Button, IconButton, Tooltip } from "@mui/material";
 import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
 import { useCompare } from "@/context/CompareContext";
 
-// Adds / removes a product from the comparison. Blue while it's in it.
-// variant "icon" (product cards) or "button" (product page).
-// Renders nothing outside the store, where there is no CompareProvider.
+// hidden on the landing page, it has no CompareProvider
 export default function CompareToggle({ product, variant = "icon", sx }) {
   const compare = useCompare();
   if (!compare) return null;

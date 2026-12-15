@@ -23,8 +23,6 @@ import { HAIRLINE } from "@/theme/patterns";
 
 const STATUSES = ["pending", "shipped", "delivered", "cancelled"];
 
-// One order in the admin list: summary + status menu, and a "Details" button
-// that shows the items and the delivery address.
 export default function OrderRow({ order }) {
   const [status, setStatus] = useState(order.status);
   const [saving, setSaving] = useState(false);
@@ -49,7 +47,7 @@ export default function OrderRow({ order }) {
 
   function handleSelect(e) {
     const next = e.target.value;
-    // Cancelling can't be undone and puts the items back in stock: ask first
+    // cancel can't be undone
     if (next === "cancelled") setConfirmCancel(true);
     else changeStatus(next);
   }
@@ -96,7 +94,6 @@ export default function OrderRow({ order }) {
           sx={{ gridColumn: { xs: "1", md: "auto" } }}
         >
           {STATUSES.map((s) => (
-            // a delivered order can't be cancelled (the backend refuses it)
             <MenuItem key={s} value={s} disabled={s === "cancelled" && status === "delivered"}>
               {s}
             </MenuItem>
@@ -143,7 +140,6 @@ export default function OrderRow({ order }) {
   );
 }
 
-// Items (name, qty × price, line total) and the delivery address.
 function OrderDetails({ order }) {
   return (
     <Box
@@ -182,7 +178,6 @@ function OrderDetails({ order }) {
 
       <Box>
         <MonoLabel color="primary.main">/ Delivery to</MonoLabel>
-        {/* saved at checkout as "name · phone · address, city · Notes: ..." */}
         {order.shippingAddress.split(" · ").map((line, i) => (
           <Typography key={i} variant="body2" sx={{ mt: 0.5 }}>
             {line}

@@ -17,9 +17,8 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 
-const LOW_STOCK = 5; // "Only 3 left" below this
+const LOW_STOCK = 5;
 
-// Right side of the product page: name, price, stock, quantity, add to cart, ♥, compare.
 export default function BuyBox({ product }) {
   const { addToCart, isFavorite, toggleFavorite } = useShop();
   const [quantity, setQuantity] = useState(1);
@@ -124,7 +123,6 @@ function StockLine({ stock }) {
   return <MonoLabel color="success.main">In stock</MonoLabel>;
 }
 
-// − 1 + : stays between 1 and the stock
 function QuantityStepper({ value, max, onChange, disabled }) {
   return (
     <Box

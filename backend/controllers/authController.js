@@ -5,8 +5,6 @@ import { sendEmail } from "../utils/sendEmail.js";
 import { generateToken } from "../utils/authToken.js";
 import { normalizeEmail, isValidEmail, getPasswordError } from "../utils/validators.js";
 
-// What register and login answer: the user (with their favorites' ids, like GET /users/me)
-// + their token
 const authResponse = (user) => ({
   _id: user._id,
   username: user.username,
@@ -16,10 +14,9 @@ const authResponse = (user) => ({
   token: generateToken(user),
 });
 
-// The email gets the raw reset token, the database keeps only its hash
+// we email the raw token and save only its hash
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
-// POST /api/auth/register  { username, email, password }
 export const register = async (req, res) => {
   const { username, email, password } = req.body ?? {};
   const cleanEmail = normalizeEmail(email);
@@ -58,7 +55,6 @@ export const register = async (req, res) => {
   res.status(201).json(authResponse(user));
 };
 
-// POST /api/auth/login  { email, password }
 export const login = async (req, res) => {
   const { email, password } = req.body ?? {};
   const cleanEmail = normalizeEmail(email);
@@ -80,7 +76,6 @@ export const login = async (req, res) => {
   res.status(200).json(authResponse(user));
 };
 
-// POST /api/auth/forgot-password  { email }: emails a reset link valid for 15 minutes
 export const forgotPassword = async (req, res) => {
   const cleanEmail = normalizeEmail(req.body?.email);
 
@@ -117,7 +112,7 @@ export const forgotPassword = async (req, res) => {
       `,
     });
   } catch (err) {
-    // Same response either way, so the endpoint never reveals which emails exist
+    // don't tell the user it failed, so nobody can check which emails exist
     console.error("Failed to send reset email:", err);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
@@ -127,7 +122,6 @@ export const forgotPassword = async (req, res) => {
   res.status(200).json(genericResponse);
 };
 
-// POST /api/auth/reset-password/:token  { password }
 export const resetPassword = async (req, res) => {
   const { token } = req.params;
   const { password } = req.body ?? {};
@@ -147,7 +141,7 @@ export const resetPassword = async (req, res) => {
   }
 
   user.password = await bcrypt.hash(password, 10);
-  user.passwordChangedAt = new Date(); // logs out every device still using an old token
+  user.passwordChangedAt = new Date(); // logs out the other devices
   user.resetPasswordToken = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();

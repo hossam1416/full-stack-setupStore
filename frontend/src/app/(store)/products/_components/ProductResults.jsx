@@ -26,8 +26,6 @@ const SORTS = [
   { value: "name", label: "Name" },
 ];
 
-// Count + sort, the active filters as removable chips, the product grid and the pages.
-// `toolbarStart` is extra content for the left of the toolbar (the mobile Filters button).
 export default function ProductResults({
   result,
   loading,
@@ -85,7 +83,6 @@ export default function ProductResults({
           onClear={() => update(clearKeys(filterKeys))}
         />
       ) : (
-        // While new results load, the old ones stay, faded; then the new grid fades in.
         <Box sx={{ opacity: loading ? 0.5 : 1, transition: "opacity 0.2s" }}>
           <motion.div
             key={result.products.map((p) => p._id).join()}
@@ -131,7 +128,6 @@ function Grid({ children }) {
   );
 }
 
-// Every active filter as a chip; ✕ removes just that one. "Clear all" removes them all.
 function ActiveFilters({ params, update, filterKeys }) {
   const chips = [];
 
@@ -149,7 +145,7 @@ function ActiveFilters({ params, update, filterKeys }) {
     }
   }
 
-  // Ranges: one chip per pair ("Price: $100 – $500", "Cores: 8 – …")
+  // min and max in one chip
   const ranges = new Set(filterKeys.filter((k) => /(Price|\.min|\.max)$/.test(k)));
   const pairs = [
     ["Price", "minPrice", "maxPrice", formatPrice],

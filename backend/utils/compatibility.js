@@ -1,22 +1,15 @@
-// Compatibility rules of the PC builder, used by the "check compatibility" endpoint
-// and by the recommendation engine.
-// Input: { cpu, motherboard, ram, gpu, storage, psu, case, cooler } (products, any may be missing)
-
-// Rest of the system (fans, drives, USB devices) on top of the parts' own consumption
+// watts for the fans, drives and USB
 const BASE_POWER = 50;
-// Recommended PSU headroom over the estimated draw
+// 30% extra
 const PSU_HEADROOM = 1.3;
 
-// The spec names are exact: a category linked to a slot always has them (see builderSpecs.js)
 export const getSpec = (product, name) => product?.specs?.[name];
 
-// Spec as a number, or undefined when missing
 export const getNumber = (product, name) => {
   const n = parseFloat(getSpec(product, name));
   return Number.isFinite(n) ? n : undefined;
 };
 
-// Multiselect spec as a lowercase list: ["AM4", "AM5"] -> ["am4", "am5"]
 export const getList = (product, name) => {
   const value = getSpec(product, name);
   return Array.isArray(value) ? value.map((v) => String(v).toLowerCase()) : [];
@@ -24,20 +17,19 @@ export const getList = (product, name) => {
 
 const normalize = (value) => String(value ?? "").trim().toLowerCase();
 
-// What a part really draws at full load: a CPU's "Max Power" (PPT / PL2) when known,
-// else its TDP ("Power Consumption"). For a GPU the two are the same number.
+// use the max power if we have it, or the TDP
 export const drawOf = (product) =>
   getNumber(product, "Max Power") ?? getNumber(product, "Power Consumption");
 
 export const runChecks = (parts) => {
   const { cpu, motherboard, ram, gpu, storage, psu, cooler } = parts;
-  const pcCase = parts.case; // "case" can't be a variable name in JavaScript
+  const pcCase = parts.case; // "case" is a reserved word in JS
   const checks = [];
 
   const add = (pair, compatible, okReason, badReason) =>
     checks.push({ pair, compatible, reason: compatible ? okReason : badReason });
 
-  // CPU & Motherboard: same socket
+  // CPU and motherboard
   if (cpu && motherboard) {
     const cpuSocket = getSpec(cpu, "Socket");
     const boardSocket = getSpec(motherboard, "Socket");
@@ -52,7 +44,7 @@ export const runChecks = (parts) => {
     }
   }
 
-  // RAM & Motherboard: same memory type
+  // RAM and motherboard
   if (ram && motherboard) {
     const ramType = getSpec(ram, "Type");
     const boardRamType = getSpec(motherboard, "Memory Type");
@@ -68,7 +60,7 @@ export const runChecks = (parts) => {
   }
 
   if (cpu && cooler) {
-    // Cooler must support the CPU socket
+    // cooler and CPU
     const cpuSocket = getSpec(cpu, "Socket");
     const supported = getList(cooler, "Socket Support");
 
@@ -81,7 +73,6 @@ export const runChecks = (parts) => {
       );
     }
 
-    // Cooler must handle the CPU heat at full load
     const cpuPower = drawOf(cpu);
     const maxTdp = getNumber(cooler, "Max TDP");
 
@@ -96,7 +87,7 @@ export const runChecks = (parts) => {
   }
 
   if (pcCase) {
-    // Motherboard size must fit the case
+    // motherboard and case
     const formFactor = getSpec(motherboard, "Form Factor");
     const supported = getList(pcCase, "Supported Form Factors");
 
@@ -109,7 +100,7 @@ export const runChecks = (parts) => {
       );
     }
 
-    // Graphics card must fit inside the case
+    // GPU and case
     const gpuLength = getNumber(gpu, "Length");
     const maxGpuLength = getNumber(pcCase, "Max GPU Length");
 
@@ -122,7 +113,7 @@ export const runChecks = (parts) => {
       );
     }
 
-    // Air cooler must fit under the side panel (liquid coolers use a radiator instead)
+    // air cooler height
     const coolerHeight = getNumber(cooler, "Height");
     const maxCoolerHeight = getNumber(pcCase, "Max Cooler Height");
 
@@ -141,7 +132,7 @@ export const runChecks = (parts) => {
     }
   }
 
-  // Liquid cooler radiator must have a place in the case
+  // radiator size
   if (pcCase && cooler && normalize(getSpec(cooler, "Type")) === "liquid") {
     const radiator = getNumber(cooler, "Radiator Size");
     const maxRadiator = getNumber(pcCase, "Max Radiator Size");
@@ -156,7 +147,7 @@ export const runChecks = (parts) => {
     }
   }
 
-  // NVMe drive needs an M.2 slot on the motherboard
+  // NVMe needs an M.2 slot
   if (storage && motherboard && normalize(getSpec(storage, "Interface")) === "nvme") {
     const m2Slots = getNumber(motherboard, "M2 Slots");
 
@@ -170,7 +161,7 @@ export const runChecks = (parts) => {
     }
   }
 
-  // Without a graphics card, the CPU must have integrated graphics
+  // no GPU, so the CPU must have graphics
   if (cpu && !gpu && normalize(getSpec(cpu, "Integrated Graphics")) === "no") {
     add(
       "Graphics Output",
@@ -180,7 +171,7 @@ export const runChecks = (parts) => {
     );
   }
 
-  // PSU size must fit the case (an ATX power supply doesn't go in an SFX-only case)
+  // PSU and case
   const psuSize = getSpec(psu, "Form Factor");
   const casePsuSizes = getList(pcCase, "PSU Form Factor");
   if (psu && pcCase && psuSize && casePsuSizes.length) {
@@ -192,14 +183,13 @@ export const runChecks = (parts) => {
     );
   }
 
-  // Power: what the parts draw at full load + BASE_POWER for the rest of the system
+  // total power
   const partsPower = Object.values(parts)
     .filter(Boolean)
     .reduce((sum, p) => sum + (drawOf(p) ?? 0), 0);
 
   const estimatedPower = partsPower > 0 ? partsPower + BASE_POWER : 0;
-  // Headroom over the draw, rounded up to the next 50W like real PSU sizes,
-  // and never below what the graphics card maker asks for (it covers power spikes)
+  // round up to 50W, and not less than what the GPU needs
   const recommendedWattage = Math.max(
     Math.ceil((estimatedPower * PSU_HEADROOM) / 50) * 50,
     getNumber(gpu, "Recommended PSU") ?? 0,
@@ -216,17 +206,14 @@ export const runChecks = (parts) => {
   }
 
   return {
-    overallCompatible: checks.every((c) => c.compatible), // nothing to check = nothing wrong
+    overallCompatible: checks.every((c) => c.compatible),
     estimatedPower,
     recommendedWattage,
     checks,
   };
 };
 
-// For the builder's part lists: the problems `candidate` would cause in `slot`.
-// Compares the checks without it and with it, so problems that already exist
-// between other parts don't count. "Graphics Output" is about the whole build
-// (add a graphics card), not about one part, so it is left out.
+// checks the build with and without the part, so we only return the new problems
 export const issuesWith = (parts, slot, candidate) => {
   const problems = (build) =>
     runChecks(build)

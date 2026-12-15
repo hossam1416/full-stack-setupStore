@@ -1,5 +1,4 @@
-// A small but realistic store catalog (real parts, prices and specs) used by the tests.
-// _id.toString() returns the product name, so tests can refer to parts by name.
+// small catalog for the tests, the id of a product is its name
 export const P = (name, price, brand, specs) => ({ _id: { toString: () => name }, name, price, brand, specs, slug: name });
 export const catalog = {
   cpu: [

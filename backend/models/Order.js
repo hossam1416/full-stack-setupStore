@@ -14,8 +14,7 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
-    // Price, name and image at the time of purchase, so old orders stay
-    // correct after the product is edited or deleted
+    // copy of the product at purchase time, so old orders don't change
     priceAtPurchase: {
       type: Number,
       required: true,
@@ -43,13 +42,11 @@ const orderSchema = new mongoose.Schema(
       type: [orderItemSchema],
       required: true,
     },
-    // 0 = free delivery. Older orders don't have it (read as 0)
     deliveryFee: {
       type: Number,
       default: 0,
       min: 0,
     },
-    // Items + delivery fee
     totalPrice: {
       type: Number,
       required: true,
@@ -69,7 +66,6 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// "My orders" list and the admin list, both newest first
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ createdAt: -1 });
 

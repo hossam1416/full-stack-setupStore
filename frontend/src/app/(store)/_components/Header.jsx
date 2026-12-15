@@ -36,7 +36,6 @@ import MobileNav from "./MobileNav";
 
 const BAR_HEIGHT = 64;
 
-// The store's main links (also passed to the mobile drawer). `menu: true` = opens the shop menu.
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Shop", href: "/products", menu: true },
@@ -44,7 +43,7 @@ const NAV_ITEMS = [
   { label: "Compare", href: "/compare" },
 ];
 
-// "/products/rtx-4070" still highlights "Shop"
+// /products/rtx-4070 should highlight Shop too
 const isActive = (pathname, href) => pathname === href || pathname.startsWith(`${href}/`);
 
 export default function Header() {
@@ -60,7 +59,6 @@ export default function Header() {
       sx={{
         borderBottom: 1,
         borderColor: "divider",
-        // see-through bar that blurs the page behind it
         bgcolor: "rgba(var(--mui-palette-background-paperChannel) / 0.85)",
         backdropFilter: "blur(8px)",
       }}
@@ -77,7 +75,6 @@ export default function Header() {
 
           <Logo href="/dashboard" height={30} />
 
-          {/* Desktop links */}
           <Box
             component="nav"
             sx={{ display: { xs: "none", md: "flex" }, ml: 2, alignSelf: "stretch" }}
@@ -119,9 +116,6 @@ export default function Header() {
   );
 }
 
-// A top-bar link. On hover a red line fills in along the bottom edge (left to right)
-// and the background gets a light red tint. The current page keeps the full line.
-// Inside the shop menu, the same look stays while the menu is open (data-open).
 function NavLink({ label, href, active, menu }) {
   const highlighted = {
     color: "text.primary",
@@ -171,7 +165,6 @@ function NavLink({ label, href, active, menu }) {
   );
 }
 
-// Icon button with a number badge. When the number changes it pops a little.
 function CountIcon({ href, label, count, hideOnPhone = false, children }) {
   return (
     <Tooltip title={label}>
@@ -202,7 +195,6 @@ function CountIcon({ href, label, count, hideOnPhone = false, children }) {
   );
 }
 
-// Avatar button: My account, Admin panel (admins only) and Log out.
 function UserMenu() {
   const { user, logout } = useAuth();
   const router = useRouter();

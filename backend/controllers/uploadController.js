@@ -1,9 +1,6 @@
 import cloudinary, { isCloudinaryConfigured } from "../config/cloudinary.js";
 import { httpError } from "../utils/httpError.js";
 
-// POST /api/uploads (admin, multipart form with an "image" field)
-// Stores the image on Cloudinary and answers { url }. The product form then saves
-// that URL in product.images, like any other image link.
 export const uploadProductImage = async (req, res) => {
   if (!isCloudinaryConfigured()) {
     throw httpError(500, "Image upload is not set up: add the CLOUDINARY_* keys to .env");
@@ -14,15 +11,13 @@ export const uploadProductImage = async (req, res) => {
 
   const result = await sendToCloudinary(req.file.buffer);
 
-  // f_auto,q_auto: Cloudinary serves each visitor the lightest format (WebP, AVIF...)
-  // and a good-enough quality, which keeps the free plan's bandwidth low
+  // cloudinary picks the best format and quality for each browser
   const url = result.secure_url.replace("/upload/", "/upload/f_auto,q_auto/");
 
   res.status(201).json({ url });
 };
 
-// Cloudinary's upload_stream works with a callback; this wraps it in a promise.
-// Images bigger than 1200 px are shrunk once, when stored.
+// upload_stream uses a callback, so we wrap it in a promise
 function sendToCloudinary(buffer) {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(

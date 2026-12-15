@@ -33,7 +33,7 @@ const productSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
-    // e.g. { Socket: "AM5", Cores: 8 }: checked against the category's specifications
+    // like { Socket: "AM5", Cores: 8 }
     specs: {
       type: Object,
       default: () => ({}),
@@ -48,7 +48,6 @@ const productSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
-    // Units sold, kept in sync by the order controller (used for "best sellers")
     sold: {
       type: Number,
       default: 0,
@@ -58,12 +57,11 @@ const productSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// Indexes for the catalog queries
 productSchema.index({ category: 1, price: 1 });
 productSchema.index({ createdAt: -1 });
 productSchema.index({ sold: -1 });
 
-// Generates a unique slug, adding -2, -3... when another product has the same name
+// if the slug is used, add -2, -3...
 productSchema.pre("validate", async function () {
   if (!this.isModified("name") && this.slug) return;
 

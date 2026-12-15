@@ -8,23 +8,21 @@ import { uploadService } from "@/services/uploadService";
 import MonoLabel from "@/components/MonoLabel";
 import { productPhoto } from "@/theme/patterns";
 
-// The product's photos: thumbnails, an upload button, remove (✕) and "click to make main".
-// images: list of URLs, the first one is the main photo shown on cards.
-// onBusy(true/false) tells the form an upload is running (so it can't be saved half way).
+// the first image is the main one
 export default function ImagesField({ images, onChange, onBusy }) {
-  const [uploading, setUploading] = useState(0); // files still uploading
+  const [uploading, setUploading] = useState(0);
   const [error, setError] = useState("");
 
   async function upload(e) {
     const files = [...e.target.files];
-    e.target.value = ""; // so picking the same file again still triggers onChange
+    e.target.value = ""; // so the same file can be chosen again
     if (files.length === 0) return;
 
     setError("");
     setUploading(files.length);
     onBusy(true);
 
-    // One by one, so each finished photo appears right away
+    // one by one, so each photo shows when it's ready
     let current = images;
     for (const file of files) {
       try {

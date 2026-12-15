@@ -1,19 +1,16 @@
 import { MAX_IMAGE_MB } from "./uploadMiddleware.js";
 
-// No route matched
 export const notFound = (req, res) => {
   res
     .status(404)
     .json({ message: `Route not found: ${req.method} ${req.originalUrl}` });
 };
 
-// Every error ends here and is answered as { message }.
-// Express 5 sends errors thrown in async controllers here by itself.
+// express 5 sends async errors here too
 export const errorHandler = (err, req, res, next) => {
   let status = err.statusCode || err.status || 500;
   let message = err.message || "Server error";
 
-  // Turn common library errors into clear messages
   if (err.name === "CastError") {
     status = 400;
     message = `Invalid ${err.path}`;
@@ -37,7 +34,7 @@ export const errorHandler = (err, req, res, next) => {
     message = "Invalid JSON body";
   }
 
-  // Unexpected errors: log them, and don't show internal details in production
+  // don't show server details to the user in production
   if (status >= 500) {
     console.error(err);
     if (process.env.NODE_ENV === "production") message = "Server error";

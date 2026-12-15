@@ -14,8 +14,6 @@ import ProductCard from "@/components/ProductCard";
 import FadeIn from "@/components/FadeIn";
 import { tint } from "@/theme/patterns";
 
-// The user's favorite products, with a filter per category and "add all to cart".
-// Taking a ♥ off a card removes it from this page right away (the list follows ShopContext).
 export default function FavoritesPage() {
   const { data, loading } = useApi(() => favoriteService.list());
   const { favoriteIds } = useShop();
@@ -23,7 +21,7 @@ export default function FavoritesPage() {
 
   const favorites = (data ?? []).filter((p) => favoriteIds.includes(p._id));
   const categories = countByCategory(favorites);
-  // If the last product of the chosen category was removed, fall back to "All"
+  // go back to "All" if the category is empty now
   const activeCategory = categories.some((c) => c._id === categoryId) ? categoryId : null;
   const shown = activeCategory
     ? favorites.filter((p) => p.category?._id === activeCategory)
@@ -75,7 +73,6 @@ export default function FavoritesPage() {
           )}
 
           <Grid>
-            {/* a card taken off the list fades out, the others slide into its place */}
             <AnimatePresence initial={false}>
               {shown.map((product) => (
                 <motion.div
@@ -97,7 +94,6 @@ export default function FavoritesPage() {
   );
 }
 
-// [{ _id, name, count }] in the order the categories first appear
 function countByCategory(products) {
   const map = new Map();
   for (const { category } of products) {
@@ -123,7 +119,6 @@ function Grid({ children }) {
   );
 }
 
-// All (5) · Processors (2) · Graphics Cards (3)
 function CategoryFilter({ categories, total, active, onChange }) {
   const options = [{ _id: null, name: "All", count: total }, ...categories];
 
@@ -162,7 +157,6 @@ function CategoryFilter({ categories, total, active, onChange }) {
   );
 }
 
-// Adds every in-stock product shown to the cart, one after another.
 function AddAllToCart({ products }) {
   const { addToCart } = useShop();
   const [state, setState] = useState({ status: "idle", added: 0 });
@@ -176,7 +170,7 @@ function AddAllToCart({ products }) {
         await addToCart(product._id);
         added += 1;
       } catch {
-        // e.g. already as many in the cart as in stock: skip it
+        // skip it if there is not enough stock
       }
     }
     setState({ status: "done", added });

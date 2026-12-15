@@ -18,18 +18,15 @@ const COMPARE = [
   { value: "lower", label: "Lower is better" },
 ];
 
-// While editing, options are kept as one text ("AM4, AM5") so typing a comma doesn't
-// jump around. toSpecs() turns them back into a list before saving.
+// options are text while editing ("AM4, AM5") and a list when saving
 const EMPTY_SPEC = { name: "", type: "text", unit: "", options: "", compare: "none" };
 
-// Category specification (from the API) -> editable row
 export const toRow = (spec) => ({
   ...EMPTY_SPEC,
   ...spec,
   options: (spec.options ?? []).join(", "),
 });
 
-// Editable rows -> what the API expects. Unit and compare only mean something for numbers.
 export const toSpecs = (rows) =>
   rows
     .filter((row) => row.name.trim())
@@ -46,8 +43,6 @@ export const toSpecs = (rows) =>
         : [],
     }));
 
-// One row per specification:
-//   [Name] [Type]  then  [Unit] [Compare]  for numbers,  or  [Options]  for option types.
 export default function SpecsEditor({ rows, onChange }) {
   const update = (i, changes) =>
     onChange(rows.map((row, j) => (j === i ? { ...row, ...changes } : row)));

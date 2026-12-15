@@ -6,17 +6,13 @@ import MonoLabel from "@/components/MonoLabel";
 
 const STEPS = ["pending", "shipped", "delivered"];
 
-// Where an order is:  pending ─── shipped ─── delivered
-// The line fills up to the current step and the current dot pulses.
-// A cancelled order shows a red "Cancelled" instead.
-// Used by the dashboard, the order confirmation and the orders page.
 export default function OrderProgress({ status, maxWidth = 460 }) {
   const reduceMotion = useReducedMotion();
 
   if (status === "cancelled") return <MonoLabel color="error.main">Cancelled</MonoLabel>;
 
   const current = Math.max(STEPS.indexOf(status), 0);
-  const filled = current / (STEPS.length - 1); // 0, 0.5 or 1
+  const filled = current / (STEPS.length - 1);
 
   return (
     <Box
@@ -56,7 +52,6 @@ export default function OrderProgress({ status, maxWidth = 460 }) {
           >
             <Box sx={{ position: "relative", width: 12, height: 12 }}>
               {i === current && !reduceMotion && (
-                // soft ring that grows and fades, again and again
                 <motion.span
                   animate={{ scale: [1, 2.4], opacity: [0.5, 0] }}
                   transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut" }}

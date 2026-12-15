@@ -14,7 +14,7 @@ const SPECS = [
 
 test("product specs: errors name the exact spec", () => {
   assert.equal(getSpecsError({ Cores: 8, Socket: "AM5", "Socket Support": ["AM4"] }, SPECS), null);
-  assert.equal(getSpecsError({ Cores: "" }, SPECS), null); // empty = not filled in
+  assert.equal(getSpecsError({ Cores: "" }, SPECS), null);
 
   assert.equal(getSpecsError({ Cores: "8" }, SPECS), '"Cores" must be a number');
   assert.equal(getSpecsError({ Architecture: 5 }, SPECS), '"Architecture" must be text');

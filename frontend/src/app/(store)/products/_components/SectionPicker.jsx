@@ -9,7 +9,6 @@ import FadeIn from "@/components/FadeIn";
 import MonoLabel from "@/components/MonoLabel";
 import { tilePhotoStyle } from "@/theme/patterns";
 
-// The first screen of the shop: one big card per section, then a link to everything.
 export default function SectionPicker() {
   const { data: sections, loading } = useApi(() => sectionService.listWithCategories());
 

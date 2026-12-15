@@ -14,10 +14,6 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE, tint, productPhoto } from "@/theme/patterns";
 
-// One order: a summary row you can open to see the items and the delivery details.
-//   #A1B2C3 · 12 Nov 2026                    JOD 1,249.00  ⌄
-//   Ryzen 7 7800X3D, RTX 4070 + 2 more
-//   pending ──── shipped ──── delivered
 export default function OrderCard({ order, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -112,8 +108,7 @@ export default function OrderCard({ order, defaultOpen = false }) {
   );
 }
 
-// Photo, name (a link while the product still exists), qty × price, line total.
-// Name, price and photo are the ones saved with the order, not today's.
+// name and price from the order, not the current ones
 function OrderItem({ item }) {
   const { product } = item;
   const name = item.nameAtPurchase ?? product?.name ?? "Product removed";
@@ -180,8 +175,7 @@ function OrderItem({ item }) {
   );
 }
 
-// The address is saved at checkout as one text: "name · phone · address, city · Notes: ..."
-// Shown as: the name, then phone and address each with an icon, then the note.
+// the address is saved as "name · phone · address · Notes: ..."
 function DeliveryTo({ address }) {
   const [name, phone, place, ...rest] = address.split(" · ");
   const note = rest.join(" · ").replace(/^Notes:\s*/, "");
@@ -230,7 +224,6 @@ function DetailLine({ icon, children }) {
   );
 }
 
-// Cash on delivery, and what that means for this order right now
 const PAYMENT_STATE = {
   pending: "Due on delivery",
   shipped: "Due on delivery",
@@ -282,13 +275,11 @@ function Payment({ status, total }) {
   );
 }
 
-// "Ryzen 7 7800X3D, RTX 4070 + 2 more"
 function summarizeItems(items) {
   const names = items.map((item) => item.nameAtPurchase ?? item.product?.name ?? "Product");
   const shown = names.slice(0, 2).join(", ");
   return names.length > 2 ? `${shown} + ${names.length - 2} more` : shown;
 }
 
-// "12 Nov 2026"
 const formatDate = (date) =>
   new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

@@ -4,7 +4,6 @@ import { Box, MenuItem, TextField, Typography } from "@mui/material";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import { tint } from "@/theme/patterns";
 
-// The governorates of Jordan, for the city list.
 const CITIES = [
   "Amman",
   "Zarqa",
@@ -22,12 +21,11 @@ const CITIES = [
 
 export const EMPTY_DETAILS = { fullName: "", phone: "", city: "Amman", address: "", notes: "" };
 
-// Returns { field: message } for every invalid field (empty object = all good).
 export function validateDetails(details) {
   const errors = {};
   if (!details.fullName.trim())
     errors.fullName = "Enter the name of the person receiving the order";
-  // Jordanian mobile: 07 then 7, 8 or 9, then 7 digits (spaces and dashes allowed)
+  // 07 then 7, 8 or 9, then 7 digits
   if (!/^07[789]\d{7}$/.test(details.phone.replace(/[\s-]/g, ""))) {
     errors.phone = "Enter a mobile number like 079 123 4567";
   }
@@ -35,8 +33,7 @@ export function validateDetails(details) {
   return errors;
 }
 
-// The one text the API stores for the order:
-// "Hossam · 0791234567 · Abdoun, Street 5, Building 12, Amman · Notes: call first"
+// the order saves the address as one text
 export function toShippingAddress({ fullName, phone, city, address, notes }) {
   return [
     fullName.trim(),
@@ -48,7 +45,6 @@ export function toShippingAddress({ fullName, phone, city, address, notes }) {
     .join(" · ");
 }
 
-// Delivery details + the payment method.
 export default function DeliveryForm({ details, errors, onChange }) {
   const field = (name) => ({
     value: details[name],
@@ -93,7 +89,6 @@ export default function DeliveryForm({ details, errors, onChange }) {
       </Section>
 
       <Section title="Payment">
-        {/* The only method the store supports for now */}
         <Box
           sx={{
             display: "flex",

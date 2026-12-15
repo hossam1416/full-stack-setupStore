@@ -29,11 +29,10 @@ import ProductForm from "./_components/ProductForm";
 
 const PER_PAGE = 20;
 
-// /admin/products: search, filter by category, add / edit / delete.
 export default function AdminProductsPage() {
-  const [search, setSearch] = useState(""); // what's typed
-  const [query, setQuery] = useState({ search: "", category: "", page: 1 }); // what's loaded
-  const [version, setVersion] = useState(0); // bump to load the list again
+  const [search, setSearch] = useState(""); // in the input
+  const [query, setQuery] = useState({ search: "", category: "", page: 1 }); // sent to the API
+  const [version, setVersion] = useState(0); // change it to load the list again
   const reload = () => setVersion((v) => v + 1);
 
   const { data: categories } = useApi(() => categoryService.list());
@@ -48,7 +47,7 @@ export default function AdminProductsPage() {
     [query, version],
   );
 
-  // editing: null = closed, "new" = add form, a product = edit form
+  // null = closed, "new" = add
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
@@ -98,8 +97,7 @@ export default function AdminProductsPage() {
           slotProps={{
             input: {
               endAdornment: (
-                // Enter needs this button too: the category menu holds a hidden input, and
-                // browsers don't submit a form with two inputs and no submit button
+                // Enter doesn't work without a submit button here
                 <IconButton type="submit" size="small" edge="end" aria-label="Search products">
                   <SearchIcon fontSize="small" />
                 </IconButton>
@@ -136,7 +134,7 @@ export default function AdminProductsPage() {
             borderColor: "divider",
             borderRadius: 1,
             bgcolor: "background.paper",
-            opacity: loading ? 0.5 : 1, // fade the old list while the next one loads
+            opacity: loading ? 0.5 : 1,
             transition: "opacity 0.2s",
           }}
         >
@@ -187,7 +185,6 @@ export default function AdminProductsPage() {
   );
 }
 
-// Name + brand, category, price, stock, edit / delete.
 function ProductRow({ product, onEdit, onDelete }) {
   const stockColor =
     product.stock === 0 ? "error.main" : product.stock < 10 ? "warning.main" : "text.secondary";

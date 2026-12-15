@@ -1,9 +1,8 @@
-// At most `max` requests per IP in each `windowMs`: stops password guessing on login
-// and email flooding on forgot-password. Counters live in memory (reset on restart).
+// limits the requests of each IP
 export const rateLimit = ({ windowMs, max, message }) => {
-  const hits = new Map(); // ip -> { count, resetAt }
+  const hits = new Map();
 
-  // Forget expired entries once per window, so the map does not grow forever
+  // delete old entries so the map doesn't keep growing
   setInterval(() => {
     const now = Date.now();
     for (const [ip, entry] of hits) {

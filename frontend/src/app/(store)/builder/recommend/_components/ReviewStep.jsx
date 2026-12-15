@@ -8,11 +8,6 @@ import { BUILDER_SLOTS } from "@/utils/builderSlots";
 import { formatPrice } from "@/utils/format";
 import { HAIRLINE, tint } from "@/theme/patterns";
 
-// The last screen before the builds: every answer on one page.
-//   What will you mainly use this PC for?     Gaming                    ✎
-//   Which games do you play?                  Cyberpunk 2077, CS2       ✎
-// A click on a line goes back to that question. Optional preferences left empty
-// are not listed; a skipped main question says "Skipped".
 export default function ReviewStep({ questions, answers, onEdit, onBack, onSubmit, sending }) {
   const lines = questions
     .map((question) => ({ question, text: answerText(question, answers[question.id]) }))
@@ -80,8 +75,6 @@ export default function ReviewStep({ questions, answers, onEdit, onBack, onSubmi
   );
 }
 
-// The answer as the user saw it: option labels, the budget in JOD, the parts they own.
-// null when there is no answer.
 function answerText(question, value) {
   const empty =
     value === undefined ||

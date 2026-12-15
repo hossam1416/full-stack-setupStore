@@ -14,8 +14,6 @@ import { tint } from "@/theme/patterns";
 
 const COUNT = 5;
 
-// Best sellers as a ranked table. Behind each row a bar shows its sales
-// compared to the number one; the bars grow in when the table scrolls into view.
 export default function TopSellers() {
   const { data, loading } = useApi(() =>
     productService.list({ sort: "best_selling", limit: COUNT }),
@@ -78,7 +76,6 @@ function Row({ product, share, delay }) {
         "&:hover .row-arrow": { transform: "translateX(4px)", color: "primary.main" },
       }}
     >
-      {/* sales bar behind the row */}
       <motion.span
         initial={{ scaleX: reduceMotion ? share : 0 }}
         whileInView={{ scaleX: share }}

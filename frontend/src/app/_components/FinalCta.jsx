@@ -4,7 +4,6 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import Logo from "@/components/Logo";
 import { FINAL_CTA } from "./content";
 
-// Last call to action before the footer: a framed block.
 export default function FinalCta() {
   return (
     <Box component="section" sx={{ py: { xs: 8, md: 12 } }}>

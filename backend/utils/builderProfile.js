@@ -1,43 +1,25 @@
-// Turns the wizard answers into a "profile": what the build must reach and how much
-// each part matters. The recommendation engine (recommender.js) works from it.
-//
-//   targets:    the speed the user needs, as fixed numbers on the benchmark scales of
-//               builderSpecs.js. { gpu: 15500, cpuGaming: 62, cpuMulti: 10000 } means
-//               "a 1440p / High gaming PC". 0 = this speed doesn't matter.
-//   importance: how much each of the three counts in the build's score (adds up to 1)
-//   over:       how much going ABOVE a target is still worth (0 = nothing: a web developer
-//               gains nothing from a faster graphics card; a gamer gains more FPS)
-//   min / require / prefer: minimum specs, hard requirements, soft preferences
-//
-// How it works:
-//   1. validateAnswers() keeps only valid answers to questions that were actually shown.
-//   2. The profile starts from the base of the chosen usage (BASE).
-//   3. Every answer applies an "effect" from the tables below: targets and minimums only
-//      go up (the most demanding answer wins), importance adds up.
-//   4. finalize: the importance is scaled to add up to 1, the minimums are clamped.
-//
-// To make recommendations more accurate, tune the numbers in the tables.
+// turns the answers of the user into what the PC needs:
+// targets     the speed we want to reach
+// importance  how much each speed counts
+// over        if more speed than the target is still useful
 
 import { BUILDER_QUESTIONS } from "./builderQuestions.js";
 import { httpError } from "./httpError.js";
 
-// ---- Tables ----
-
-// GPU speed needed per monitor resolution and graphics settings (Time Spy graphics scale).
-// For reference: RTX 4060 10,600 · RTX 4070 SUPER 20,500 · RTX 4080 SUPER 28,500
+// GPU score needed for each resolution and quality (Time Spy)
 const GPU_TARGET = {
   "1080p": { low: 6000, high: 9500, ultra: 12500 },
   "1440p": { low: 10000, high: 15500, ultra: 20000 },
   "4k": { low: 17000, high: 25000, ultra: 31000 },
 };
 
-// VRAM games use at each resolution (textures grow with the screen)
+// GB of VRAM
 const VRAM_BY_RESOLUTION = { "1080p": 8, "1440p": 12, "4k": 16 };
 
-// CPU gaming speed needed per monitor refresh rate (Ryzen 7 9800X3D = 100)
+// CPU gaming score needed for each refresh rate
 const CPU_GAMING_TARGET = { 60: 45, 144: 62, 240: 78, unsure: 60 };
 
-// load: which part the game stresses. level: 1 light (esports), 2 medium, 3 heavy
+// level: 1 light game, 2 medium, 3 heavy
 const GAMES = {
   valorant: { load: "cpu", level: 1 },
   cs2: { load: "cpu", level: 1 },
@@ -53,17 +35,16 @@ const GAMES = {
   flight_sim: { load: "cpu", level: 3, min: { vramGB: 12 } },
 };
 
-// The heaviest game scales the GPU target: esports games run on much less
 const GAME_LEVEL_GPU = { 1: 0.6, 2: 0.9, 3: 1.1 };
 
-// Starting point per usage
+// starting values for each usage
 const BASE = {
   gaming: {
     label: "gaming",
-    targets: { gpu: 0, cpuGaming: 0, cpuMulti: 9000 }, // gpu and cpuGaming come from the answers
+    targets: { gpu: 0, cpuGaming: 0, cpuMulti: 9000 },
     importance: { gpu: 0.65, cpuGaming: 0.3, cpuMulti: 0.05 },
     over: { gpu: 0.35, cpuGaming: 0.15, cpuMulti: 0 },
-    // recent games stutter on 4 cores, whatever their clock speed
+    // new games are slow on 4 cores
     min: { ramGB: 16, vramGB: 8, cores: 6, storageGB: 1000 },
     require: { gpu: true },
   },
@@ -81,7 +62,7 @@ const BASE = {
     importance: { gpu: 0, cpuGaming: 0.45, cpuMulti: 0.55 },
     over: { gpu: 0, cpuGaming: 0.05, cpuMulti: 0.15 },
     min: { ramGB: 16, storageGB: 512 },
-    require: { gpu: false }, // integrated graphics is enough
+    require: { gpu: false },
   },
   ai: {
     label: "AI and data science",
@@ -94,14 +75,7 @@ const BASE = {
   },
 };
 
-// What each answer changes (every field is optional):
-//   target:     raises the targets          importance: adds to the importance
-//   over:       raises the value of going above the targets
-//   overCap:    lowers it (CPU rendering: a faster graphics card is worth almost nothing)
-//   min:        minimum specs (the highest one wins)
-//   storageAdd, ramMultiplier: applied after all minimums
-//   require / prefer: hard requirements / soft preferences
-//   note:       reason shown to the user
+// what each answer changes
 const EFFECTS = {
   ray_tracing: {
     yes: { gpuScale: 1.2, prefer: { nvidia: true }, note: "NVIDIA cards are stronger in ray tracing" },
@@ -126,7 +100,7 @@ const EFFECTS = {
       min: { ramGB: 32 },
       prefer: { nvme: true },
     },
-    "3d": { importance: { gpu: 0.1 } }, // the rest depends on render_engine
+    "3d": { importance: { gpu: 0.1 } },
     design: { target: { cpuGaming: 60, cpuMulti: 12000 }, importance: { cpuGaming: 0.2 } },
     motion: { target: { cpuMulti: 22000, gpu: 12000 }, min: { ramGB: 32 } },
     audio: {
@@ -169,7 +143,6 @@ const EFFECTS = {
   },
   render_engine: {
     gpu: { target: { gpu: 20000 }, importance: { gpu: 0.5 }, min: { vramGB: 12 } },
-    // Render time falls with every extra core: more CPU is always worth it here
     cpu: {
       target: { cpuMulti: 35000 },
       importance: { cpuMulti: 0.5, gpu: -0.15 },
@@ -276,7 +249,7 @@ const EFFECTS = {
   },
 };
 
-// Budget range of each result, as a share of the budget
+// price range of each build, as a part of the budget
 const TIERS = {
   strict: { budget: 0.85, best: 1 },
   slight: { budget: 0.85, best: 1, premium: 1.1 },
@@ -286,16 +259,13 @@ const TIERS = {
 const RESOLUTION_LABEL = { "1080p": "1080p", "1440p": "1440p", "4k": "4K" };
 const GRAPHICS_LABEL = { low: "Low", high: "High", ultra: "Ultra" };
 
-// ---- Validation ----
-
-// A question is shown when every showIf condition matches an answer given so far
+// a question is shown only if the answers before it match its showIf
 const isShown = (question, answers) =>
   Object.entries(question.showIf ?? {}).every(([id, wanted]) =>
     [answers[id]].flat().some((a) => [wanted].flat().includes(a)),
   );
 
-// Returns clean answers, or throws a 400 error with a clear message.
-// Answers to questions that were not shown, and unknown keys, are ignored.
+// ignores unknown keys and questions that were not shown
 export const validateAnswers = (raw) => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw httpError(400, "Answers must be an object");
@@ -303,7 +273,6 @@ export const validateAnswers = (raw) => {
 
   const answers = {};
 
-  // In order, so showIf only sees answers that are already validated
   for (const question of BUILDER_QUESTIONS) {
     if (!isShown(question, answers)) continue;
 
@@ -336,8 +305,6 @@ export const validateAnswers = (raw) => {
 
     const allowed = question.options.map((o) => o.value);
 
-    // { slot: productId }. Only the shape is checked here: the products themselves
-    // are loaded (and checked to be in the right slot) by the engine
     if (question.type === "parts") {
       const valid =
         typeof value === "object" &&
@@ -360,7 +327,6 @@ export const validateAnswers = (raw) => {
       continue;
     }
 
-    // multi
     if (!Array.isArray(value) || !value.every((v) => allowed.includes(v))) {
       throw httpError(400, `Invalid answer for "${question.text}"`);
     }
@@ -369,8 +335,6 @@ export const validateAnswers = (raw) => {
 
   return answers;
 };
-
-// ---- Profile ----
 
 const METRICS = ["gpu", "cpuGaming", "cpuMulti"];
 
@@ -382,14 +346,11 @@ const raise = (object, values = {}) => {
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// Gaming: the GPU target from resolution x settings x the heaviest game,
-// the CPU target from the refresh rate (+ CPU-heavy games)
 function gamingTargets(answers) {
   const resolution = GPU_TARGET[answers.resolution] ? answers.resolution : "1080p";
   const graphics = GPU_TARGET[resolution][answers.graphics] ? answers.graphics : "high";
   let gpu = GPU_TARGET[resolution][graphics];
   let cpuGaming = CPU_GAMING_TARGET[answers.refresh_rate] ?? CPU_GAMING_TARGET.unsure;
-  // High refresh rates and esports games lean on the CPU: it counts more in the score
   let cpuImportance = answers.refresh_rate === "240" ? 0.15 : 0;
 
   const games = (answers.games ?? []).map((g) => GAMES[g]).filter(Boolean);
@@ -400,14 +361,14 @@ function gamingTargets(answers) {
       cpuGaming += 5;
       cpuImportance += 0.2;
     }
-    if (games.some((g) => g.load === "cpu" && g.level === 3)) cpuGaming += 8; // flight sim
+    if (games.some((g) => g.load === "cpu" && g.level === 3)) cpuGaming += 8;
   }
   if (answers.refresh_rate === "60") gpu *= 0.85;
 
   return {
     targets: { gpu: Math.round(gpu), cpuGaming: Math.min(cpuGaming, 95) },
     cpuImportance,
-    // Low settings use smaller textures: 8GB still works at 1440p
+    // low settings need less VRAM
     vramGB: graphics === "low" ? 8 : VRAM_BY_RESOLUTION[resolution],
     goal: `${RESOLUTION_LABEL[resolution]} · ${GRAPHICS_LABEL[graphics]} settings`,
   };
@@ -430,7 +391,6 @@ export const buildProfile = (rawAnswers) => {
     min: { ...base.min },
     require: { ...base.require },
     prefer: {},
-    // Parts the user already has: { slot: productId }
     owned: answers.owned_parts ?? {},
     notes: [...(base.notes ?? [])],
   };
@@ -462,25 +422,21 @@ export const buildProfile = (rawAnswers) => {
     if (effect.note && !profile.notes.includes(effect.note)) profile.notes.push(effect.note);
   };
 
-  // Every answer: look its effect up in the table
   for (const [questionId, value] of Object.entries(answers)) {
     const table = EFFECTS[questionId];
     if (!table) continue;
     [value].flat().forEach((v) => apply(table[v]));
   }
 
-  // Storage answer ("unsure" keeps the usage default)
   if (answers.storage && answers.storage !== "unsure") {
     raise(profile.min, { storageGB: Number(answers.storage) });
   }
 
-  // --- Resolve ---
-
   targets.gpu = Math.round(targets.gpu * gpuScale);
   for (const [key, cap] of Object.entries(overCaps)) over[key] = Math.min(over[key], cap);
 
-  // A speed with no target doesn't count; the rest is scaled to add up to 1
   for (const key of METRICS) if (!targets[key]) importance[key] = 0;
+  // make the importance numbers add up to 1
   const sum = METRICS.reduce((s, key) => s + importance[key], 0) || 1;
   for (const key of METRICS) importance[key] = round2(importance[key] / sum);
 
@@ -491,7 +447,6 @@ export const buildProfile = (rawAnswers) => {
   profile.min.storageGB = (profile.min.storageGB ?? 0) + storageAdd;
   profile.min.ramGB = Math.min(profile.min.ramGB * ramMultiplier, 128);
 
-  // Brand and look preferences are hard filters, unless they clash with a technical need
   if (answers.cpu_brand && answers.cpu_brand !== "any") {
     profile.require.cpuBrand = answers.cpu_brand;
   }
@@ -507,7 +462,6 @@ export const buildProfile = (rawAnswers) => {
   if (answers.color && answers.color !== "any") profile.require.color = answers.color;
   if (answers.rgb && answers.rgb !== "any") profile.require.rgb = answers.rgb === "yes";
 
-  // An owned graphics card is always part of the build
   if (profile.owned.gpu) profile.require.gpu = true;
 
   profile.tiers = TIERS[answers.budget_flex ?? "slight"];

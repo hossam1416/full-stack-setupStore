@@ -5,8 +5,6 @@ import { IconButton, InputAdornment, TextField } from "@mui/material";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 
-// A password field with a show / hide eye button.
-// Used by the auth pages and the account page.
 export default function PasswordField(props) {
   const [visible, setVisible] = useState(false);
 

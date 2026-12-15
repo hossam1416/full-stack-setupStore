@@ -33,7 +33,6 @@ import { SLOT_GUIDE, requirementsFor } from "./guide";
 const CARD_WIDTH = 220;
 const GAP = 12;
 
-// The specs worth seeing on a card, per slot ("AM5 · 6 cores")
 const SUMMARY = {
   cpu: (s) => [s.Socket, s.Cores && `${s.Cores} cores`],
   cooler: (s) => [s.Type, s["Max TDP"] && `${s["Max TDP"]}W`],
@@ -45,15 +44,11 @@ const SUMMARY = {
   case: (s) => [s["Supported Form Factors"]?.join(" / ")],
 };
 
-// One step of the build. Closed: a single line with its number and the chosen part.
-// Open: what the part is, what it must fit, a tip, then the parts in a row
-// (drag one onto the build or press +).
-// components: the parts chosen in the OTHER slots, to check each option against.
 export default function SlotRow({ slot, step, chosen, open, onToggle, ...optionsProps }) {
   const ref = useRef(null);
   const firstRender = useRef(true);
 
-  // Bring the row into view when it opens (not on page load)
+  // scroll to the step when it opens
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -67,7 +62,7 @@ export default function SlotRow({ slot, step, chosen, open, onToggle, ...options
       ref={ref}
       component="section"
       sx={{
-        scrollMarginTop: 80, // stop below the sticky header
+        scrollMarginTop: 80, // height of the header
         border: 1,
         borderColor: open ? "primary.main" : "divider",
         borderRadius: 1,
@@ -87,7 +82,6 @@ export default function SlotRow({ slot, step, chosen, open, onToggle, ...options
           textAlign: "left",
         }}
       >
-        {/* the step number, or a ✓ once a part is chosen */}
         <Box
           sx={{
             width: 28,
@@ -140,8 +134,6 @@ export default function SlotRow({ slot, step, chosen, open, onToggle, ...options
   );
 }
 
-// The open part of a row: search, "compatible only", the parts.
-// Loads only while open, and again whenever a part in another slot changes.
 function SlotOptions({ slot, chosen, parts, check, components, onChoose, onDragStart, onDragEnd }) {
   const recommendedWattage = check?.recommendedWattage;
   const railRef = useRef(null);
@@ -154,7 +146,7 @@ function SlotOptions({ slot, chosen, parts, check, components, onChoose, onDragS
   const matching = (data ?? []).filter(
     (p) => !query || `${p.name} ${p.brand ?? ""}`.toLowerCase().includes(query),
   );
-  // compatible parts first (each group stays cheapest first)
+  // compatible parts first
   const sorted = [...matching].sort((a, b) => b.compatible - a.compatible);
   const shown = compatibleOnly ? sorted.filter((p) => p.compatible) : sorted;
   const hiddenCount = sorted.length - shown.length;
@@ -224,7 +216,7 @@ function SlotOptions({ slot, chosen, parts, check, components, onChoose, onDragS
           scrollbarWidth: "none",
           "&::-webkit-scrollbar": { display: "none" },
           "& > *": { scrollSnapAlign: "start" },
-          opacity: loading && data ? 0.6 : 1, // fade while re-checking
+          opacity: loading && data ? 0.6 : 1,
           transition: "opacity 0.2s",
         }}
       >
@@ -262,10 +254,6 @@ function SlotOptions({ slot, chosen, parts, check, components, onChoose, onDragS
   );
 }
 
-// Top of an open step:
-//   The processor runs everything. Its socket must match the motherboard.
-//   MUST FIT YOUR BUILD  [Socket AM5]
-//   💡 For gaming, clock speed matters more than many cores...
 function StepGuide({ slot, requirements }) {
   const guide = SLOT_GUIDE[slot];
   if (!guide) return null;
@@ -317,8 +305,6 @@ function StepGuide({ slot, requirements }) {
   );
 }
 
-// Photo, name, key specs, price, and + (or ✓ when it's in the build).
-// Draggable when in stock. An incompatible part is faded and shows its first issue.
 function PartCard({ product, slot, selected, enough, onChoose, onDragStart, onDragEnd }) {
   const inStock = product.stock > 0;
   const image = product.images?.[0];

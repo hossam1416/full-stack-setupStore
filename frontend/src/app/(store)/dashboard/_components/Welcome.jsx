@@ -14,8 +14,6 @@ import { formatPrice } from "@/utils/format";
 import { HAIRLINE, PHOTO_HOVER, PHOTO_OUTLINE, PHOTO_SCRIM, tint } from "@/theme/patterns";
 import { FONTS } from "@/theme/theme";
 
-// Photos behind the greeting, shown one after another. Replace them here.
-// next/image resizes them, so large originals are fine.
 const PHOTOS = [
   "/images/hero-setup.jpg",
   "/images/gaming pc setup rgb_1.jpg",
@@ -24,17 +22,11 @@ const PHOTOS = [
   "/images/gaming pc setup rgb_4.jpg",
   "/images/gaming pc setup rgb_.jpg",
 ];
-const PHOTO_SECONDS = 6; // how long each photo stays
+const PHOTO_SECONDS = 6; // seconds
 const FADE_SECONDS = 1.2;
-// How blurred the photo is in the empty space beside the card (light mode: less, so the
-// brightened photo keeps some shape; dark mode: more)
 const SIDE_BLUR_LIGHT_PX = 24;
 const SIDE_BLUR_DARK_PX = 48;
 
-// Top of the dashboard: greeting + shortcuts over a slideshow of setups, then a strip
-// with the user's numbers (they count up), then the latest order.
-// Behind the card, the same photo fills the empty space on both sides of the screen, blurred.
-// `overview` comes from the page (null while loading).
 export default function Welcome({ overview }) {
   const { user } = useAuth();
   const [current, setCurrent] = useSlideshow();
@@ -74,7 +66,7 @@ export default function Welcome({ overview }) {
             alignItems: "center",
             minHeight: { xs: 300, md: 380 },
             p: { xs: 3, md: 5 },
-            pb: { xs: 6, md: 6 }, // room for the photo dots
+            pb: { xs: 6, md: 6 },
             bgcolor: "grey.900",
           }}
         >
@@ -112,13 +104,11 @@ export default function Welcome({ overview }) {
           </Box>
         </Box>
 
-        {/* The user's numbers: a full-width strip under the photos */}
         <Box
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" },
             overflow: "hidden",
-            // lines between the cells (the -1px hides the ones on the outer edge)
             "& > *": { borderLeft: HAIRLINE, borderTop: HAIRLINE, ml: "-1px", mt: "-1px" },
           }}
         >
@@ -133,9 +123,7 @@ export default function Welcome({ overview }) {
   );
 }
 
-// Which photo is shown (the card and the glow beside it show the same one).
-// A timeout, not an interval: picking a photo with a dot restarts the wait.
-// With reduced motion: the first photo only.
+// timeout, not interval, so choosing a photo starts the time again
 function useSlideshow() {
   const reduceMotion = useReducedMotion();
   const [current, setCurrent] = useState(0);
@@ -152,9 +140,7 @@ function useSlideshow() {
   return [current, setCurrent];
 }
 
-// Behind the card, from one edge of the screen to the other: the current photo, very
-// blurred, fading out at the top and bottom. It only shows in the empty space on both
-// sides (the card covers the middle), so the page around the card takes its colors.
+// blurred copy of the photo on the two sides of the page
 function SideGlow({ current }) {
   return (
     <Box
@@ -167,9 +153,7 @@ function SideGlow({ current }) {
         width: "100vw",
         overflow: "hidden",
         pointerEvents: "none",
-        // Light mode: the photos are dark, and a dark blur on a light page looks like a gray
-        // stain. Brighter and more saturated, it keeps only the photo's colors (the red and
-        // orange of the lights). Dark mode shows the photo as it is.
+        // dark photos look grey on a light page, so we make them brighter
         opacity: 0.45,
         filter: "saturate(1.9) brightness(1.7)",
         "--side-blur": `${SIDE_BLUR_LIGHT_PX}px`,
@@ -184,13 +168,12 @@ function SideGlow({ current }) {
       {PHOTOS.map((src, i) => (
         <motion.div
           key={src}
-          // scaled up so the blurred edges stay outside the screen
+          // bigger, to hide the blurred edges
           style={{ position: "absolute", inset: 0, scale: 1.2, filter: "blur(var(--side-blur))" }}
           initial={false}
           animate={{ opacity: i === current ? 1 : 0 }}
           transition={{ duration: FADE_SECONDS }}
         >
-          {/* same size as the card's photos, so the browser reuses the same file */}
           <Image
             src={src}
             alt=""
@@ -205,10 +188,6 @@ function SideGlow({ current }) {
   );
 }
 
-// The photos, stacked: the current one fades in and slowly zooms, the others wait
-// (already loaded, so a change never shows an empty frame). On top: a dark scrim so
-// the text reads. Dots pick a photo.
-// With reduced motion: no zoom.
 function Slideshow({ current, onPick }) {
   const reduceMotion = useReducedMotion();
 
@@ -225,7 +204,6 @@ function Slideshow({ current, onPick }) {
               animate={{ opacity: active ? 1 : 0, scale: active && !reduceMotion ? 1.08 : 1 }}
               transition={{
                 opacity: { duration: FADE_SECONDS },
-                // zoom while shown; reset only after it has faded out
                 scale: active
                   ? { duration: PHOTO_SECONDS + FADE_SECONDS, ease: "linear" }
                   : { duration: 0, delay: FADE_SECONDS },
@@ -235,7 +213,7 @@ function Slideshow({ current, onPick }) {
                 src={src}
                 alt=""
                 fill
-                // the first one is needed right away; the others load now, not when shown
+                // load only the first photo early
                 preload={i === 0}
                 loading="eager"
                 sizes="(max-width: 1280px) 100vw, 1280px"
@@ -278,7 +256,6 @@ function Slideshow({ current, onPick }) {
   );
 }
 
-// "Good morning" / "Good afternoon" / "Good evening" from the user's own clock
 function greeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";
@@ -321,7 +298,6 @@ function StatCell({ label, value, href }) {
   );
 }
 
-// A slim strip under the band: the latest order and where it is.
 function LastOrder({ order }) {
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const date = new Date(order.createdAt).toLocaleDateString("en-GB", {

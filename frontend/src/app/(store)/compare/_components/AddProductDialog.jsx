@@ -29,15 +29,11 @@ import { tint } from "@/theme/patterns";
 
 const LIMIT = 8;
 
-// Pick a product to compare, right from the compare page.
-// - The comparison already has products: `category` is set, so it opens straight on that
-//   category's products (only the same category can be compared).
-// - The comparison is empty: step 1 picks a category, step 2 picks the product.
+// choose a category first, unless the comparison already has one
 export default function AddProductDialog({ open, onClose, category: fixed, excludeIds, onPick }) {
   const [chosen, setChosen] = useState(null);
   const category = fixed ?? chosen;
 
-  // Next time it opens, start again from step 1
   const close = () => {
     setChosen(null);
     onClose();
@@ -74,7 +70,7 @@ export default function AddProductDialog({ open, onClose, category: fixed, exclu
                 All categories
               </Button>
             )}
-            {/* key: a new category starts with an empty search */}
+            {/* the key clears the search when the category changes */}
             <ProductStep
               key={category.slug}
               category={category}
@@ -90,7 +86,6 @@ export default function AddProductDialog({ open, onClose, category: fixed, exclu
   );
 }
 
-// Step 1: every category, grouped under its section.
 function CategoryStep({ onChoose }) {
   const { data: sections, loading } = useApi(() => sectionService.listWithCategories());
 
@@ -150,7 +145,6 @@ function CategoryStep({ onChoose }) {
   );
 }
 
-// Step 2: the category's products, with a search box.
 function ProductStep({ category, excludeIds, onPick }) {
   const [text, setText] = useState("");
   const search = useDebounced(text.trim(), 250);
@@ -227,7 +221,7 @@ function ProductStep({ category, excludeIds, onPick }) {
   );
 }
 
-// The value, but only after it stopped changing for `delay` ms (search while typing).
+// debounce: wait until the user stops typing
 function useDebounced(value, delay) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {

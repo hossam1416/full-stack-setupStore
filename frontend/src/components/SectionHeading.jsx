@@ -1,16 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import MonoLabel from "./MonoLabel";
 
-// Section title.
-//
-// Default (left-aligned):            centered (the dashboard):
-//   / CATALOG ──────── [action]        ┌─────────────────────────┐
-//   What we sell                       │ ●   Shop by section   ● │   [action]
-//   subtitle                           └─────────────────────────┘
-//
-// size: "large" (landing page) or "small" (inside the store)
-// action: optional element on the label line (a link, arrow buttons...)
-// centered: the title sits in a box with a dot at each end; the box fills in on hover
 export default function SectionHeading({
   label,
   title,
@@ -25,8 +15,6 @@ export default function SectionHeading({
   if (centered) {
     return (
       <Box sx={{ mb: small ? 3 : { xs: 4, md: 6 }, textAlign: "center" }}>
-        {/* 3 columns: empty | title box | action, so the box stays in the middle.
-            On phones there is no room beside the title: the action goes under it */}
         <Box
           sx={{
             display: "grid",
@@ -74,7 +62,6 @@ export default function SectionHeading({
   );
 }
 
-// ┌ ●  Title  ● ┐  On hover blue slides in from the left, and the title and dots turn white.
 function TitleBox({ title, fontSize }) {
   const dot = {
     position: "relative",
@@ -109,7 +96,6 @@ function TitleBox({ title, fontSize }) {
         },
       }}
     >
-      {/* the blue that slides in on hover */}
       <Box
         className="title-fill"
         sx={{

@@ -10,17 +10,12 @@ import {
   Typography,
 } from "@mui/material";
 
-// The products picked for comparison (up to 4, all from the same category).
-// Shown by the compare tray at the bottom of the store and used by the compare page.
-// Saved in the browser, so a refresh doesn't lose them.
-// Provided by (store)/layout.js, which only renders in the browser after login,
-// so reading localStorage on the first render is safe.
+// up to 4 products from the same category
 const CompareContext = createContext(null);
 
 export const MAX_COMPARE = 4;
 const STORAGE_KEY = "compare";
 
-// Only what the tray needs; the compare page loads the full products itself.
 const toItem = (product) => ({
   _id: product._id,
   name: product.name,
@@ -37,14 +32,14 @@ function readSaved() {
 
 export function CompareProvider({ children }) {
   const [items, setItems] = useState(readSaved);
-  // A product from another category waiting for "Start a new comparison?"
+  // product from another category, we ask the user first
   const [pending, setPending] = useState(null);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
-      // storage blocked (private mode...): the list just isn't remembered
+      // localStorage can be blocked
     }
   }, [items]);
 
@@ -52,7 +47,6 @@ export function CompareProvider({ children }) {
   const remove = (id) => setItems((list) => list.filter((item) => item._id !== id));
   const clear = () => setItems([]);
 
-  // Adds the product, unless the list is full. A different category asks first.
   function add(product) {
     if (has(product._id) || items.length >= MAX_COMPARE) return;
     if (items.length > 0 && items[0].category._id !== product.category?._id) {

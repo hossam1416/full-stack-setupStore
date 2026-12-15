@@ -7,7 +7,6 @@ import {
 } from "../controllers/sectionController.js";
 import { protect, adminOnly } from "../middleware/authMiddleware.js";
 
-// /api/sections: reading is public, changes are admin only
 const router = express.Router();
 
 router.get("/", getSections);

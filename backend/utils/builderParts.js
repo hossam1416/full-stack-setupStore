@@ -1,14 +1,9 @@
-// Loading PC builder parts from the database.
-// The slot of a product always comes from its category's builderSlot.
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
 import { BUILDER_SLOTS } from "./builderSlots.js";
 import { httpError } from "./httpError.js";
 
-// The products the user picked, checked to sit in the right slot:
-// a product in the "cpu" slot must come from the category whose builderSlot is "cpu".
-// Input:  { cpu: "<id>", ram: "<id>", ... }   (unknown keys are ignored)
-// Output: { cpu: <Product>, ram: <Product>, ... }
+// loads the chosen products and checks that each one is in the right slot
 export const loadSelectedParts = async (components) => {
   const selected = {};
   for (const slot of BUILDER_SLOTS) {
@@ -38,8 +33,7 @@ export const loadSelectedParts = async (components) => {
   return result;
 };
 
-// Every in-stock part of every slot, for the recommendation engine.
-// Output: { cpu: [...], gpu: [...], ... }, each list sorted by price (cheapest first)
+// all the parts in stock, grouped by slot and sorted by price
 export const loadAllParts = async () => {
   const categories = await Category.find({ builderSlot: { $ne: null } })
     .select("builderSlot")

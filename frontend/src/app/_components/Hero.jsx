@@ -13,7 +13,6 @@ import { tint, FLOATING_SHADOW } from "@/theme/patterns";
 import { FONTS } from "@/theme/theme";
 import { HERO, EXAMPLE_BUILD } from "./content";
 
-// Top of the landing page: logo, title, buttons, and the setup photo with a spec sheet.
 export default function Hero() {
   return (
     <Box
@@ -73,7 +72,6 @@ export default function Hero() {
   );
 }
 
-// The setup photo, with the example build's spec sheet overlapping its lower corner.
 function HeroVisual() {
   return (
     <Box sx={{ position: "relative", pb: { xs: 0, sm: 10 } }}>
@@ -113,10 +111,8 @@ function HeroVisual() {
   );
 }
 
-const ROW_DELAY = 0.25; // seconds between two parts being "checked"
+const ROW_DELAY = 0.25; // seconds
 
-// A spec sheet of an example build. Each part gets its check mark one after another,
-// like the builder verifying them, then the summary line appears.
 function SpecReadout() {
   const reduceMotion = useReducedMotion();
   const { parts, power } = EXAMPLE_BUILD;

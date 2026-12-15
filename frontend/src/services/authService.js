@@ -1,6 +1,5 @@
 import { api } from "./api";
 
-// Login / register return the user plus a `token`.
 export const authService = {
   login: (email, password) => api.post("/auth/login", { email, password }),
   register: (username, email, password) =>

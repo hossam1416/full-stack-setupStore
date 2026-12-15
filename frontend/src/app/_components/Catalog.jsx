@@ -22,22 +22,20 @@ import LandingSection from "./LandingSection";
 import { CATALOG } from "./content";
 import { tilePhotoStyle } from "@/theme/patterns";
 
-// Everything here comes from the database: what the admin added is what visitors see.
 async function loadCatalog() {
   const [sections, products] = await Promise.all([
     sectionService.listWithCategories(),
-    productService.list({ limit: 1 }), // only the `total` is needed
+    productService.list({ limit: 1 }), // we only need the total
   ]);
   const categoryCount = sections.reduce((sum, s) => sum + s.categories.length, 0);
 
   return { sections, summary: `${products.total} products in ${categoryCount} categories.` };
 }
 
-// The shop sections (PC Parts, Furniture...) with their categories.
 export default function Catalog() {
   const { data, loading, error } = useApi(loadCatalog);
 
-  // Nothing to show yet (empty store or API down): skip the whole section.
+  // hide the section if there is nothing to show
   if (error || (!loading && data.sections.length === 0)) return null;
 
   return (
@@ -63,8 +61,6 @@ export default function Catalog() {
 
 const MAX_CATEGORIES = 6;
 
-// One shop section with the list of its categories.
-// Visitors must log in to shop, so the card leads to login and then to that section.
 function SectionCard({ section }) {
   const { name, slug, description, image, categories } = section;
   const extra = categories.length - MAX_CATEGORIES;

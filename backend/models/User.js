@@ -15,7 +15,6 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
-    // Hashed with bcrypt. select: false = never returned unless asked for
     password: {
       type: String,
       required: true,
@@ -26,18 +25,15 @@ const userSchema = new mongoose.Schema(
       enum: ["customer", "admin"],
       default: "customer",
     },
-    // Products the user saved to their favorites
     favorites: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Product" }],
       default: [],
     },
-    // When the password was last changed: login tokens made before it are refused
-    // (see utils/authToken.js). null = never changed since the account was created
+    // older tokens are refused after this date
     passwordChangedAt: {
       type: Date,
       default: null,
     },
-    // Set by "forgot password", cleared once the password is reset
     resetPasswordToken: {
       type: String,
       default: null,

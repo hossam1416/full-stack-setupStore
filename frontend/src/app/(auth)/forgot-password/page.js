@@ -10,7 +10,7 @@ export default function ForgotPasswordPage() {
 
   async function sendLink() {
     const { message } = await authService.forgotPassword(email);
-    return message; // shown in green
+    return message;
   }
 
   return (

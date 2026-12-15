@@ -9,7 +9,6 @@ import Compare from "./_components/Compare";
 import BestSellers from "./_components/BestSellers";
 import FinalCta from "./_components/FinalCta";
 
-// Public landing page. Logged-in users are sent to /dashboard by GuestOnly.
 export default function LandingPage() {
   return (
     <GuestOnly>

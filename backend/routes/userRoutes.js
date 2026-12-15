@@ -2,7 +2,6 @@ import express from "express";
 import { getMe, updateProfile, updatePassword } from "../controllers/userController.js";
 import { protect } from "../middleware/authMiddleware.js";
 
-// /api/users: the logged-in user's own account
 const router = express.Router();
 router.use(protect);
 

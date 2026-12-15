@@ -13,11 +13,10 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { tint, FLOATING_SHADOW } from "@/theme/patterns";
 
-const MIN_LENGTH = 2; // characters before searching
-const DELAY = 300; // ms after the last key press
+const MIN_LENGTH = 2;
+const DELAY = 300; // ms
 const LIMIT = 5;
 
-// Desktop search in the header.
 export default function SearchBox() {
   const inputRef = useRef(null);
   const [focused, setFocused] = useState(false);
@@ -36,7 +35,6 @@ export default function SearchBox() {
   );
 }
 
-// Phones: a search icon that opens the same search full screen.
 export function MobileSearch() {
   const [open, setOpen] = useState(false);
 
@@ -59,8 +57,6 @@ export function MobileSearch() {
   );
 }
 
-// The input + the results under it. Arrow keys move through the results,
-// Enter opens the highlighted product (or every result in the shop), Esc closes.
 function SearchField({ inputRef, autoFocus, showResults, onFocus, onDone }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -191,7 +187,6 @@ function SearchField({ inputRef, autoFocus, showResults, onFocus, onDone }) {
   );
 }
 
-// One result. Rows slide in one after another; the highlighted one gets the tint.
 function ResultRow({ product, index, highlighted, onHover, onPick }) {
   return (
     <Box
@@ -228,8 +223,7 @@ function ResultRow({ product, index, highlighted, onHover, onPick }) {
   );
 }
 
-// Searches 300 ms after the user stops typing. An answer that arrives for an older
-// query is ignored, so fast typing never shows stale results.
+// wait until the user stops typing, and ignore old results
 function useProductSearch(query) {
   const [result, setResult] = useState({ query: "", products: [] });
   const trimmed = query.trim();

@@ -1,14 +1,13 @@
 import Cart from "../models/Cart.js";
 import Product from "../models/Product.js";
 
-// Returns a positive integer, the fallback when the value is missing, or null when invalid
+// returns null if the quantity is not valid
 const parseQuantity = (value, fallback) => {
   if (value === undefined || value === null) return fallback;
   const n = Number(value);
   return Number.isInteger(n) && n >= 1 ? n : null;
 };
 
-// POST /api/cart  { productId, quantity? }: adds to the quantity already in the cart
 export const addToCart = async (req, res) => {
   const { productId, quantity } = req.body ?? {};
 
@@ -26,7 +25,7 @@ export const addToCart = async (req, res) => {
     return res.status(404).json({ message: "Product not found" });
   }
 
-  // Atomic get-or-create, so two simultaneous requests can't create two carts
+  // get the cart, or create it if the user doesn't have one
   const cart = await Cart.findOneAndUpdate(
     { user: req.user._id },
     { $setOnInsert: { items: [] } },
@@ -55,7 +54,6 @@ export const addToCart = async (req, res) => {
   res.status(200).json(cart);
 };
 
-// GET /api/cart: with full product details
 export const getCart = async (req, res) => {
   const cart = await Cart.findOne({ user: req.user._id }).populate("items.product");
 
@@ -63,7 +61,7 @@ export const getCart = async (req, res) => {
     return res.status(200).json({ user: req.user._id, items: [] });
   }
 
-  // Safety net: drop items whose product no longer exists
+  // remove products that were deleted from the store
   const validItems = cart.items.filter((item) => item.product);
 
   if (validItems.length !== cart.items.length) {
@@ -74,7 +72,6 @@ export const getCart = async (req, res) => {
   res.status(200).json(cart);
 };
 
-// PUT /api/cart  { productId, quantity }: sets the quantity
 export const updateCartItem = async (req, res) => {
   const { productId, quantity } = req.body ?? {};
   const qty = parseQuantity(quantity, null);
@@ -111,7 +108,6 @@ export const updateCartItem = async (req, res) => {
   res.status(200).json(cart);
 };
 
-// DELETE /api/cart: empties the cart in one request ("Clear cart")
 export const clearCart = async (req, res) => {
   const cart = await Cart.findOneAndUpdate(
     { user: req.user._id },
@@ -122,7 +118,6 @@ export const clearCart = async (req, res) => {
   res.status(200).json(cart ?? { user: req.user._id, items: [] });
 };
 
-// DELETE /api/cart/:productId
 export const removeFromCart = async (req, res) => {
   const cart = await Cart.findOneAndUpdate(
     { user: req.user._id },

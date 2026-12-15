@@ -2,16 +2,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { Box } from "@mui/material";
 
-// Logo files in /public/brand (made from the original logo, transparent background), in the
-// theme's red: each one has a lighter "-dark" copy for dark mode. (Renamed from logo-*.png when
-// they turned red, so browsers that cached the old blue files load the new ones.)
 const FILES = {
-  mark: { src: "mark", width: 304, height: 349 }, // icon only
-  wordmark: { src: "wordmark", width: 708, height: 109 }, // "setup-store" text
-  full: { src: "full", width: 708, height: 459 }, // icon above the text
+  mark: { src: "mark", width: 304, height: 349 },
+  wordmark: { src: "wordmark", width: 708, height: 109 },
+  full: { src: "full", width: 708, height: 459 },
 };
 
-// Shows the light file normally and the dark file in dark mode (pure CSS, no flash).
 function ThemedImage({ file, height, priority }) {
   const { src, width: w, height: h } = FILES[file];
   const width = Math.round((w / h) * height);
@@ -33,7 +29,6 @@ function ThemedImage({ file, height, priority }) {
   );
 }
 
-// variant: "horizontal" (icon + text in a row, for bars), "full" (stacked), "mark" (icon only)
 export default function Logo({
   href = "/",
   variant = "horizontal",

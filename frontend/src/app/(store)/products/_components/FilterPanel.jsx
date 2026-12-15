@@ -20,14 +20,12 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { readList, toggleInList } from "./useShopParams";
 
-const VISIBLE_OPTIONS = 6; // longer lists get a "Show all" button
+const VISIBLE_OPTIONS = 6;
 
-// Internal number the PC builder ranks parts with; not something shoppers filter by.
+// only for the builder
 const HIDDEN_SPECS = ["Performance Score", "Gaming Score"];
 
-// The filter sidebar. Everything it offers comes from /products/filters, so a new
-// category or spec added by the admin gets its filters automatically.
-// `filters` is null in "all products" / search mode: only the stock switch is shown then.
+// the filters come from the API, so new specs show here automatically
 export default function FilterPanel({ filters, loading, params, update }) {
   if (loading && !filters) {
     return <Skeleton variant="rounded" height={420} />;
@@ -97,8 +95,6 @@ export default function FilterPanel({ filters, loading, params, update }) {
   );
 }
 
-// Phones: a "Filters" button (with the number of active filters) that opens the panel
-// from the bottom of the screen.
 export function MobileFilters({ activeCount, ...panelProps }) {
   const [open, setOpen] = useState(false);
 
@@ -145,7 +141,6 @@ function Group({ title, children }) {
   );
 }
 
-// Checkboxes with the number of products next to each value: "AMD (5)".
 function CheckList({ options, paramKey, params, update }) {
   const [showAll, setShowAll] = useState(false);
   const selected = readList(params[paramKey]);
@@ -185,11 +180,10 @@ function CheckList({ options, paramKey, params, update }) {
   );
 }
 
-// A two-handle slider. It moves freely while dragging and only changes the URL
-// (and reloads the products) when the handle is released.
+// the URL changes only when the user leaves the slider
 function RangeFilter(props) {
   const { params, minKey, maxKey, min, max } = props;
-  // Remount when the URL or the bounds change, so the slider starts from the new values
+  // a new key resets the slider when the URL changes
   const key = [min, max, params[minKey], params[maxKey]].join("|");
   return <RangeSlider key={key} {...props} />;
 }
@@ -208,7 +202,7 @@ function RangeSlider({ min, max, minKey, maxKey, format, params, update }) {
         max={max}
         step={step}
         onChange={(_, v) => setValue(v)}
-        // the full range means "no filter", so it isn't put in the URL
+        // full range = no filter
         onChangeCommitted={(_, [low, high]) =>
           update({ [minKey]: low > min ? low : null, [maxKey]: high < max ? high : null })
         }

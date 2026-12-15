@@ -23,9 +23,7 @@ import FadeIn from "@/components/FadeIn";
 import CompareTable from "./_components/CompareTable";
 import AddProductDialog from "./_components/AddProductDialog";
 
-// /compare?ids=a,b,c  -> those products side by side (the link can be shared).
-// /compare with no ids -> takes the products from the compare tray, if any.
-// useSearchParams needs a Suspense boundary in Next.js.
+// useSearchParams needs Suspense in Next.js
 export default function ComparePage() {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
@@ -50,7 +48,7 @@ function Compare() {
   const setIds = (list) =>
     router.replace(list.length ? `/compare?ids=${list.join(",")}` : "/compare", { scroll: false });
 
-  // Opened from the header link: use what's in the tray
+  // no ids in the link: use the products of the tray
   const trayIds = compare.items.map((item) => item._id).join(",");
   useEffect(() => {
     if (ids.length === 0 && trayIds) router.replace(`/compare?ids=${trayIds}`);
@@ -62,7 +60,6 @@ function Compare() {
     error,
   } = useApi(() => (ids.length ? compareService.get(ids) : Promise.resolve([])), [ids.join(",")]);
 
-  // Changes on this page also update the tray, so both stay the same
   function remove(id) {
     setIds(ids.filter((x) => x !== id));
     compare.remove(id);
@@ -73,7 +70,6 @@ function Compare() {
     setAdding(false);
   }
 
-  // The products' category; none while the comparison is empty (the dialog then asks for one)
   const category = ids.length ? (products?.[0]?.category ?? null) : null;
 
   const dialog = (

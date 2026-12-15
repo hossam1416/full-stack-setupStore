@@ -16,12 +16,9 @@ import { FONTS } from "@/theme/theme";
 import { tint, productPhoto } from "@/theme/patterns";
 
 const LABEL_WIDTH = 170;
-const COLUMN_WIDTH = 200; // minimum; columns grow to fill the page
-const HIDDEN_SPECS = ["Performance Score", "Gaming Score"]; // internal builder number
+const COLUMN_WIDTH = 200;
+const HIDDEN_SPECS = ["Performance Score", "Gaming Score"]; // only for the builder
 
-// The comparison: one column per product, one row per spec.
-// In rows that can be ranked (price, cores, power...) the best value is green with ▲,
-// using each spec's `compare` setting ("higher" or "lower" is better).
 export default function CompareTable({ products, differencesOnly, onRemove, onAdd }) {
   const rows = buildRows(products);
   const visibleRows = differencesOnly ? rows.filter((row) => !row.allSame) : rows;
@@ -33,12 +30,10 @@ export default function CompareTable({ products, differencesOnly, onRemove, onAd
   }`;
 
   return (
-    // Phones scroll the table sideways; the spec names stay pinned on the left
     <Box
       sx={{ overflowX: { xs: "auto", md: "visible" }, mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 } }}
     >
       <Box sx={{ minWidth: LABEL_WIDTH + (products.length + (canAdd ? 1 : 0)) * COLUMN_WIDTH }}>
-        {/* Product headers stay at the top while scrolling down (desktop) */}
         <Row columns={columns} sticky>
           <LabelCell />
           {products.map((product) => (
@@ -89,7 +84,6 @@ export default function CompareTable({ products, differencesOnly, onRemove, onAd
   );
 }
 
-// Every row: { label, values: [text per product], winners: [indexes], allSame }
 function buildRows(products) {
   const specs = (products[0]?.category?.specifications ?? []).filter(
     (spec) => !HIDDEN_SPECS.includes(spec.name),
@@ -121,11 +115,10 @@ function buildRows(products) {
       winners: findWinners(row.numbers, row.better),
       allSame: new Set(row.values).size === 1,
     }))
-    .filter((row) => row.values.some(Boolean)); // skip specs nobody filled in
+    .filter((row) => row.values.some(Boolean));
 }
 
-// Indexes of the best value(s). No winner when fewer than 2 products have a number,
-// or when they are all equal.
+// no winner if all the values are the same
 function findWinners(numbers, better) {
   if (!numbers || !["higher", "lower"].includes(better)) return [];
   const valid = numbers.filter((n) => typeof n === "number");
@@ -159,7 +152,6 @@ function Row({ columns, sticky = false, children }) {
   );
 }
 
-// The spec name column, pinned while the table scrolls sideways on phones.
 function LabelCell({ children }) {
   return (
     <Box
@@ -205,7 +197,6 @@ function ValueCell({ winner, children }) {
   );
 }
 
-// Product photo + name (links to its page) + ✕ to remove it from the comparison.
 function ProductHeader({ product, onRemove }) {
   const image = product.images?.[0];
 

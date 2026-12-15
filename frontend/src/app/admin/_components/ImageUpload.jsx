@@ -7,17 +7,14 @@ import CloseIcon from "@mui/icons-material/Close";
 import { uploadService } from "@/services/uploadService";
 import MonoLabel from "@/components/MonoLabel";
 
-// One photo (a section or a category): a preview, an Upload / Replace button and ✕ to remove it.
-// The photo is uploaded to Cloudinary right away; `value` is its URL ("" = no photo).
-// onBusy(true/false) tells the form an upload is running (so it can't be saved half way).
-// Product photos (several per product) use products/_components/ImagesField instead.
+// onBusy stops the form from saving during the upload
 export default function ImageUpload({ label = "Photo", hint, value, onChange, onBusy }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
   async function upload(e) {
     const file = e.target.files[0];
-    e.target.value = ""; // so picking the same file again still triggers onChange
+    e.target.value = ""; // so the same file can be chosen again
     if (!file) return;
 
     setError("");

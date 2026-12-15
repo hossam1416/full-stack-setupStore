@@ -1,4 +1,4 @@
-import "dotenv/config"; // first, so every file below can read .env
+import "dotenv/config"; // must be first, the other files need .env
 import express from "express";
 import cors from "cors";
 import connectDB from "./config/db.js";
@@ -20,7 +20,7 @@ connectDB();
 
 const app = express();
 
-// On a host like Render, requests come through a proxy: this gives the rate limiter the real IP
+// real user IP when the server is behind a proxy (for the rate limit)
 if (process.env.TRUST_PROXY) {
   app.set("trust proxy", Number(process.env.TRUST_PROXY));
 }
@@ -44,7 +44,7 @@ app.get("/", (req, res) => {
   res.send("SetupStore API is running...");
 });
 
-// Unknown routes and errors: must come after all the routes
+// must be after all the routes
 app.use(notFound);
 app.use(errorHandler);
 

@@ -1,8 +1,7 @@
 import { api } from "./api";
 import { categoryService } from "./categoryService";
 
-// The order a PC is built in. Builder categories are listed this way
-// (Processors before CPU Coolers), the others alphabetically after them.
+// same order as the builder
 const BUILD_ORDER = ["cpu", "gpu", "motherboard", "ram", "storage", "psu", "case", "cooler"];
 
 const rank = (category) => {
@@ -20,23 +19,16 @@ async function loadSectionsWithCategories() {
   }));
 }
 
-// The header menu, the mobile menu and the dashboard all need the sections.
-// The first call starts the request; every other call gets the same answer instead of
-// sending its own. A failed request is forgotten so the next call tries again.
-// The data refreshes when the page is reloaded.
+// the menu and the dashboard need the sections, so we send one request and share it
 let cached = null;
 
-// Top-level shop groups (PC Parts, Prebuilt PCs, Furniture...). Public.
 export const sectionService = {
-  list: () => api.get("/sections"), // sorted by `order`, not cached (the admin page needs fresh data)
+  list: () => api.get("/sections"), // not cached, the admin needs new data
 
-  // Admin only. data: { name, description, image, order }
   create: (data) => api.post("/sections", data),
   update: (id, data) => api.put(`/sections/${id}`, data),
-  remove: (id) => api.delete(`/sections/${id}`), // refused while categories use it
+  remove: (id) => api.delete(`/sections/${id}`),
 
-  // Every section (sorted by `order`) with its categories.
-  // -> [{ ...section, categories: [...] }]
   listWithCategories() {
     cached ??= loadSectionsWithCategories().catch((error) => {
       cached = null;

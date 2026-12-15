@@ -35,19 +35,12 @@ import { toComponents } from "../../_components/draft";
 import CaseBlueprint from "./CaseBlueprint";
 import { FIX_SLOT } from "./guide";
 
-// The 3D drawing (three.js) is only downloaded when the user switches to 3D
+// load three.js only when the user opens the 3D view
 const CaseBlueprint3D = dynamic(() => import("./CaseBlueprint3D"), {
   ssr: false,
   loading: () => <Skeleton variant="rounded" height={300} />,
 });
 
-// The build: on the side of the page (desktop) or in a sheet from the bottom (phone).
-// The whole panel is the drop zone: a part dropped anywhere on it goes to its own slot.
-// From the top: the problems (each with a Fix button), the drawing with the power button,
-// the parts (✕ removes one), the price + Add to cart, the checks that passed, Save.
-// Tips, power and CPU/GPU balance are under the steps on the page (BuildInsights).
-// check: the answer of POST /builder/check-compatibility (null while nothing is chosen).
-// power: "off" | "on" | "failed" (see the page).
 export default function BuildPanel({
   parts,
   check,
@@ -69,7 +62,7 @@ export default function BuildPanel({
 
   return (
     <Box
-      onDragOver={(e) => dragging && e.preventDefault()} // allows dropping here
+      onDragOver={(e) => dragging && e.preventDefault()} // needed to allow the drop
       onDrop={(e) => {
         e.preventDefault();
         onDrop();
@@ -121,7 +114,6 @@ export default function BuildPanel({
       {problems.length > 0 && <Problems problems={problems} onFix={onPickSlot} />}
 
       <Box sx={{ p: 1.5, borderBottom: HAIRLINE }}>
-        {/* the 3D drawing is only to look at: clicking a part there does nothing */}
         {view === "3d" ? (
           <CaseBlueprint3D
             parts={parts}
@@ -140,7 +132,6 @@ export default function BuildPanel({
         <PowerButton parts={parts} power={power} onPower={onPower} problems={problems.length} />
       </Box>
 
-      {/* one line per part: the chosen one with ✕, or a dashed spot to drop one */}
       <Box sx={{ p: 1, borderBottom: HAIRLINE }}>
         {BUILDER_SLOTS.map((slot) => {
           const product = parts[slot.key];
@@ -207,8 +198,6 @@ export default function BuildPanel({
   );
 }
 
-// What's wrong, in red, at the top of the panel. "Fix" opens the step to change.
-// A new problem slides in; a fixed one fades out.
 function Problems({ problems, onFix }) {
   return (
     <Box sx={{ px: 2, py: 1.5, borderBottom: HAIRLINE, bgcolor: tint(0.06, "error") }}>
@@ -248,8 +237,6 @@ function Problems({ problems, onFix }) {
   );
 }
 
-// Under the drawing: turn the PC on. It needs a motherboard, a CPU and a power supply.
-// With problems it "fails": the drawing flashes red and the message says why.
 function PowerButton({ parts, power, onPower, problems }) {
   const ready = parts.motherboard && parts.cpu && parts.psu;
   const on = power === "on";
@@ -297,7 +284,6 @@ function PowerButton({ parts, power, onPower, problems }) {
   );
 }
 
-// "✓ 6 checks passed": closed by default, opens to list them
 function PassedChecks({ checks }) {
   const [open, setOpen] = useState(false);
 
@@ -341,7 +327,6 @@ function PassedChecks({ checks }) {
   );
 }
 
-// Name field + Save. A saved build appears in /account/builds.
 function SaveBuild({ components, disabled }) {
   const [name, setName] = useState("");
   const [state, setState] = useState({ saving: false, saved: false, error: "" });
@@ -397,7 +382,6 @@ function SaveBuild({ components, disabled }) {
   );
 }
 
-// Adds every in-stock part to the cart, one after another
 function AddAllToCart({ products }) {
   const { addToCart } = useShop();
   const [state, setState] = useState({ status: "idle", added: 0 });
@@ -411,7 +395,7 @@ function AddAllToCart({ products }) {
         await addToCart(product._id);
         added += 1;
       } catch {
-        // e.g. the cart already holds all the stock: skip it
+        // skip it if there is not enough stock
       }
     }
     setState({ status: "done", added });

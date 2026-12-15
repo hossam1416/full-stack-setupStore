@@ -11,7 +11,6 @@ import OrderRow from "./_components/OrderRow";
 const FILTERS = ["all", "pending", "shipped", "delivered", "cancelled"];
 const PER_PAGE = 20;
 
-// /admin/orders: every order, newest first, filtered by status, 20 per page.
 export default function AdminOrdersPage() {
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
@@ -60,7 +59,6 @@ export default function AdminOrdersPage() {
             borderColor: "divider",
             borderRadius: 1,
             bgcolor: "background.paper",
-            // fade the old page while the next one loads
             opacity: loading ? 0.5 : 1,
             transition: "opacity 0.2s",
           }}

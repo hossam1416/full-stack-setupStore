@@ -6,10 +6,6 @@ import MonoLabel from "@/components/MonoLabel";
 import { tint } from "@/theme/patterns";
 import { tipsFor } from "./guide";
 
-// Under the steps, on the page itself (not hidden in the side panel):
-//   [ Tips about the build ]   [ Power used  /  CPU-GPU balance ]
-// check: the answer of POST /builder/check-compatibility (null while nothing is chosen).
-// onOpen(slot): opens the step a tip is about.
 export default function BuildInsights({ parts, check, onOpen }) {
   const tips = tipsFor(parts, check);
   const balance = check?.performance;
@@ -80,9 +76,7 @@ function Card({ title, children }) {
   );
 }
 
-// How much power the build uses, against the chosen power supply:
-//   ≈ 480W of 650W  [██████░░░░]
-// Green under 80% of the PSU, orange up to 100%, red above. Without a PSU: what to look for.
+// orange from 80% of the PSU, red when it's not enough
 function PowerMeter({ check, psu }) {
   const wattage = psu?.specs?.Wattage;
   const used = wattage ? check.estimatedPower / wattage : 0;
@@ -107,8 +101,7 @@ function PowerMeter({ check, psu }) {
   );
 }
 
-// CPU and GPU strength side by side (0-100, the strongest in the store = 100).
-// A big gap means one part waits for the other.
+// a bigger difference means the CPU and GPU are not balanced
 const BALANCE_GAP = 30;
 
 function Balance({ performance }) {
@@ -149,7 +142,6 @@ function Balance({ performance }) {
   );
 }
 
-// A thin bar filled to `value` (0-1); it slides to its new length when the value changes
 function Bar({ value, color }) {
   return (
     <Box sx={{ height: 6, borderRadius: 3, bgcolor: "divider", overflow: "hidden" }}>

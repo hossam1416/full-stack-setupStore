@@ -6,8 +6,6 @@ import { FREE_DELIVERY_FROM, deliveryFeeFor, formatPrice } from "@/utils/format"
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 
-// The order on the right of the checkout: each line, delivery, the total and "Place order".
-// `total` is the items only. The button submits the delivery form (form="checkout-form").
 export default function OrderReview({ items, total, placing, error }) {
   const delivery = deliveryFeeFor(total);
   const freeDelivery = delivery === 0;

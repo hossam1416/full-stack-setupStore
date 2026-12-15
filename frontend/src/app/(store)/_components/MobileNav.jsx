@@ -11,14 +11,11 @@ import Logo from "@/components/Logo";
 import MonoLabel from "@/components/MonoLabel";
 import { tint } from "@/theme/patterns";
 
-// Side drawer for phones: the main links, then every section with its categories
-// (tap a section to open it). The links and isActive come from the Header.
 export default function MobileNav({ open, onClose, links, isActive }) {
   const pathname = usePathname();
   const { data: sections } = useApi(() => sectionService.listWithCategories());
   const [openSection, setOpenSection] = useState(null);
 
-  // Same look as the desktop links: blue line on the left edge for the current page
   const linkSx = (active) => ({
     borderLeft: 2,
     borderColor: active ? "primary.main" : "transparent",

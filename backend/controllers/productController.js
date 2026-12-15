@@ -8,7 +8,7 @@ import { BUILDER_SLOTS } from "../utils/builderSlots.js";
 import { findBySlugOrId } from "../utils/findBySlugOrId.js";
 import { getSpecsError, getProductFieldsError } from "../utils/productValidation.js";
 
-// ?sort= options. _id breaks ties, so pages never repeat or skip a product
+// _id is for products with the same price or date, so they keep the same order
 const SORTS = {
   newest: { createdAt: -1, _id: -1 },
   price_asc: { price: 1, _id: 1 },
@@ -19,10 +19,11 @@ const SORTS = {
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// "AMD,Intel" or ?brand=AMD&brand=Intel  ->  ["AMD", "Intel"]
+// "AMD,Intel" to ["AMD", "Intel"]
 const parseList = (value) => {
   const parts = (Array.isArray(value) ? value : [value])
     .filter((v) => typeof v === "string")
+    // flatMap gives one list instead of a list inside a list
     .flatMap((v) => v.split(","))
     .map((v) => v.trim())
     .filter(Boolean);
@@ -30,7 +31,7 @@ const parseList = (value) => {
   return [...new Set(parts)].slice(0, 20);
 };
 
-// Turns two query values into { $gte, $lte }, or null when both are empty or invalid
+// min and max to { $gte, $lte }, or null if both are empty
 const rangeFilter = (min, max) => {
   const toNumber = (v) =>
     typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))
@@ -44,11 +45,7 @@ const rangeFilter = (min, max) => {
   return Object.keys(range).length ? range : null;
 };
 
-// Reads spec filters ONLY for specs the category defines,
-// so the client can never query arbitrary fields:
-//   specs.Socket=AM5,AM4   select/text -> any of these values
-//   specs.Cores.min=8      number      -> lower bound
-//   specs.Cores.max=16     number      -> upper bound
+// we loop on the category specs, so the user can't filter by any other field
 const buildSpecFilter = (query, specifications) => {
   const filter = {};
 
@@ -69,11 +66,7 @@ const buildSpecFilter = (query, specifications) => {
 
 const resolveCategory = (input) => findBySlugOrId(Category, input);
 
-// Which products a list or filter request covers:
-//   ?category=processors  -> that category (and its spec filters apply)
-//   ?section=pc-parts     -> every category of the section (no spec filters)
-//   neither               -> all products
-// Returns { match, category, section }, or null when the category / section doesn't exist.
+// products of one category, a whole section, or everything
 const resolveScope = async ({ category, section }) => {
   if (category) {
     const categoryDoc = await resolveCategory(category);
@@ -90,18 +83,16 @@ const resolveScope = async ({ category, section }) => {
   return { match: {} };
 };
 
-// Empty or blank image URLs are dropped
 const cleanImages = (images) =>
   images.map((url) => url.trim()).filter(Boolean);
 
-// GET /api/products: search, filters, sort and pages (see README for every param)
 export const getProducts = async (req, res) => {
   const { search, category, section, brand, minPrice, maxPrice, inStock, page, limit, sort } =
     req.query;
 
   const scope = await resolveScope({ category, section });
 
-  // Unknown category or section: an empty result, not every product
+  // wrong category: return nothing instead of all products
   if (!scope) {
     return res.status(200).json({ products: [], total: 0, currentPage: 1, totalPages: 0 });
   }
@@ -113,12 +104,10 @@ export const getProducts = async (req, res) => {
     filter.$or = [{ name: regex }, { brand: regex }];
   }
 
-  // Spec filters only exist inside one category
   if (scope.category) {
     Object.assign(filter, buildSpecFilter(req.query, scope.category.specifications));
   }
 
-  // Exact brand match, case-insensitive ("amd" finds "AMD")
   const brands = parseList(brand);
   if (brands.length) {
     filter.brand = {
@@ -137,6 +126,7 @@ export const getProducts = async (req, res) => {
 
   const sortBy = SORTS[sort] || SORTS.newest;
 
+  // run the two queries together, it's faster
   const [products, total] = await Promise.all([
     Product.find(filter)
       .sort(sortBy)
@@ -154,9 +144,6 @@ export const getProducts = async (req, res) => {
   });
 };
 
-// GET /api/products/filters?category=processors  (or ?section=pc-parts)
-// What the shop's filter sidebar can offer: brands and price range for both,
-// plus the spec filters for a category.
 export const getProductFilters = async (req, res) => {
   const scope = req.query.category || req.query.section ? await resolveScope(req.query) : null;
 
@@ -167,7 +154,7 @@ export const getProductFilters = async (req, res) => {
   const { category, section } = scope;
   const specs = category?.specifications ?? [];
 
-  // $facet runs several groupings over the same products in ONE query
+  // $facet: many calculations in one query
   const facets = {
     brands: [
       { $match: { brand: { $nin: [null, ""] } } },
@@ -181,7 +168,7 @@ export const getProductFilters = async (req, res) => {
     ],
   };
 
-  // Facet keys are spec0, spec1... because spec names may contain spaces
+  // spec names can have spaces, so we use spec0, spec1... as keys
   specs.forEach((spec, i) => {
     const path = `specs.${spec.name}`;
 
@@ -198,7 +185,7 @@ export const getProductFilters = async (req, res) => {
             },
           ]
         : [
-            // A multiselect value is a list: $unwind counts each item on its own
+            // $unwind splits the list so every value is counted
             ...(spec.type === "multiselect" ? [{ $unwind: `$${path}` }] : []),
             { $match: { [path]: { $nin: [null, ""] } } },
             { $group: { _id: `$${path}`, count: { $sum: 1 } } },
@@ -213,7 +200,7 @@ export const getProductFilters = async (req, res) => {
   specs.forEach((spec, i) => {
     const data = result[`spec${i}`];
 
-    // Skip specs no product has filled in, so the shop never shows an empty filter
+    // skip specs that no product uses
     if (data.length === 0) return;
 
     const item = { name: spec.name, type: spec.type, unit: spec.unit };
@@ -240,7 +227,6 @@ export const getProductFilters = async (req, res) => {
   });
 };
 
-// GET /api/products/:slug
 export const getProductBySlug = async (req, res) => {
   const product = await Product.findOne({ slug: req.params.slug }).populate("category");
 
@@ -251,7 +237,6 @@ export const getProductBySlug = async (req, res) => {
   res.status(200).json(product);
 };
 
-// POST /api/products  { name, description, price, category, brand?, specs?, images?, stock? }
 export const createProduct = async (req, res) => {
   const body = req.body ?? {};
   const { name, description, price, category, brand, specs = {}, images = [], stock = 0 } = body;
@@ -281,7 +266,6 @@ export const createProduct = async (req, res) => {
   res.status(201).json(product);
 };
 
-// PUT /api/products/:id: only the fields sent are changed
 export const updateProduct = async (req, res) => {
   const body = req.body ?? {};
   const { name, description, price, category, brand, specs, images, stock } = body;
@@ -295,7 +279,7 @@ export const updateProduct = async (req, res) => {
     return res.status(404).json({ message: "Product not found" });
   }
 
-  // Whenever the category or the specs change, specs must match the category rules
+  // check the specs again if the category changed
   if (category !== undefined || specs !== undefined) {
     const targetCategory =
       category !== undefined
@@ -326,8 +310,7 @@ export const updateProduct = async (req, res) => {
   res.status(200).json(updatedProduct);
 };
 
-// DELETE /api/products/:id
-// Also removes it from carts, favorites and saved builds. Orders keep their own copy.
+// remove it from carts, favorites and builds too
 export const deleteProduct = async (req, res) => {
   const product = await Product.findById(req.params.id);
 

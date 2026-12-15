@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box } from "@mui/material";
 import { FONTS } from "@/theme/theme";
 
-// Colors from the theme, so the drawing follows light / dark mode
 const LINE = "var(--mui-palette-divider)";
 const ACCENT = "var(--mui-palette-primary-main)";
 const GREEN = "var(--mui-palette-success-main)";
@@ -13,12 +12,8 @@ const RED = "var(--mui-palette-error-main)";
 const TINT = "rgba(var(--mui-palette-primary-mainChannel) / 0.08)";
 const MUTED = "var(--mui-palette-text-secondary)";
 
-// Side view of a PC (window side): rear on the left, front on the right, PSU at the bottom.
-// viewBox 320 x 360. Every part has:
-//   ghost: its outline while the slot is empty (dashed)
-//   draw:  the real-looking part, shaped by its specs (GPU length, air or liquid cooler...)
-//   label: [x, y] of the small text next to it
-// Drawn in this order, so later parts are on top (the CPU over its cooler...).
+// ghost: empty slot, draw: the chosen part
+// the order matters, the last one is on top
 const PARTS = {
   case: {
     ghost: () => <rect x="6" y="6" width="308" height="348" rx="8" />,
@@ -73,9 +68,7 @@ const LABELS = {
 const spec = (product, name) => product?.specs?.[name];
 const hasRgb = (product) => String(spec(product, "RGB")).toLowerCase() === "yes";
 
-// How each part comes in when it's chosen, like putting it in a real case:
-// the board slides onto its standoffs, the CPU drops into the socket, the RAM is pushed
-// down into its slots, the graphics card slides in from the back...
+// where each part comes from
 const ENTER = {
   case: { opacity: 0, scale: 0.96 },
   psu: { opacity: 0, x: -24 },
@@ -87,16 +80,11 @@ const ENTER = {
   gpu: { opacity: 0, x: -30 },
 };
 
-// RGB lighting cycles through these colors (only for parts whose "RGB" spec is Yes)
 const RGB_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#8b5cf6", "#ec4899", "#ef4444"];
 
-// "off" | "on" | "failed", shared with every part (the fans read it to spin)
+// the fans read it to know if they should spin
 const PowerContext = createContext("off");
 
-// The drawing. A chosen part slides into place; while a card is dragged, its spot lights up.
-// Clicking a part opens that slot.
-// power "on": every fan spins, RGB parts light up and arrows show the air going
-// from the front fans to the back. "failed": the case flashes red.
 export default function CaseBlueprint({ parts, power = "off", draggingSlot, onPickSlot }) {
   const reduceMotion = useReducedMotion();
 
@@ -123,7 +111,6 @@ export default function CaseBlueprint({ parts, power = "off", draggingSlot, onPi
               style={{ cursor: "pointer" }}
               aria-label={`${LABELS[slot]}${product ? `: ${product.name}` : ": empty"}`}
             >
-              {/* empty spot: dashed outline (blue while a matching card is dragged) */}
               {!product && (
                 <g
                   fill={target ? TINT : "transparent"}
@@ -135,7 +122,6 @@ export default function CaseBlueprint({ parts, power = "off", draggingSlot, onPi
                 </g>
               )}
 
-              {/* the part itself, dropping into place when it's chosen or changed */}
               <AnimatePresence>
                 {product && (
                   <motion.g
@@ -173,7 +159,6 @@ export default function CaseBlueprint({ parts, power = "off", draggingSlot, onPi
   );
 }
 
-// Arrows moving from the front intake fans (right) to the rear exhaust (left)
 function Airflow() {
   return (
     <g stroke={ACCENT} strokeWidth="1.2" fill="none" pointerEvents="none">
@@ -190,7 +175,6 @@ function Airflow() {
   );
 }
 
-// The PC refused to start: the outline blinks red twice
 function FailFlash() {
   return (
     <motion.rect
@@ -210,7 +194,6 @@ function FailFlash() {
   );
 }
 
-// A thin strip of light that cycles through the RGB colors while the PC is on
 function RgbStrip(props) {
   const power = useContext(PowerContext);
   const reduceMotion = useReducedMotion();
@@ -226,7 +209,6 @@ function RgbStrip(props) {
   );
 }
 
-// The short spec shown next to a chosen part ("AM5", "32GB DDR5", "650W")
 function detailFor(slot, product) {
   const s = (name) => spec(product, name);
   switch (slot) {
@@ -250,10 +232,6 @@ function detailFor(slot, product) {
   }
 }
 
-// ---- The parts ----
-// Each one draws with the stroke of its <motion.g>; fill={TINT} marks the main body.
-
-// A fan seen from the front: ring, hub and curved blades. It spins while the PC is on.
 function Fan({ cx, cy, r }) {
   const power = useContext(PowerContext);
   const reduceMotion = useReducedMotion();
@@ -266,7 +244,6 @@ function Fan({ cx, cy, r }) {
   return (
     <g>
       <circle cx={cx} cy={cy} r={r} />
-      {/* the blades turn around the fan's center (the ring makes the group's box centered) */}
       <motion.g
         animate={{ rotate: spin ? 360 : 0 }}
         transition={spin ? { duration: 0.8, repeat: Infinity, ease: "linear" } : { duration: 0 }}
@@ -292,25 +269,18 @@ function Case({ product }) {
   return (
     <g>
       <rect x="6" y="6" width="308" height="348" rx="8" strokeWidth="1.6" />
-      {/* glass side panel edge */}
       <rect x="12" y="12" width="270" height="336" rx="5" strokeWidth="0.6" strokeDasharray="1 3" />
-      {/* front panel with intake fans */}
       <rect x="286" y="12" width="22" height="336" rx="3" fill={TINT} />
       {[70, 140, 210].map((y) => (
         <Fan key={y} cx={268} cy={y} r={16} />
       ))}
-      {/* power LED on the front panel, and the RGB strip when the case has it */}
       <circle cx="297" cy="24" r="3" fill={led} />
       {hasRgb(product) && <RgbStrip x="290" y="40" width="3" height="290" rx="1.5" />}
-      {/* rear exhaust fan */}
       <Fan cx={22} cy={40} r={10} />
-      {/* PSU shroud */}
       <line x1="6" y1="270" x2="286" y2="270" />
-      {/* top vents */}
       {[60, 80, 100, 120, 140, 160, 180, 200].map((x) => (
         <line key={x} x1={x} y1="9" x2={x + 12} y2="9" strokeWidth="0.8" />
       ))}
-      {/* feet */}
       <rect x="24" y="352" width="30" height="5" rx="2" />
       <rect x="250" y="352" width="30" height="5" rx="2" />
     </g>
@@ -322,11 +292,9 @@ function Psu({ product }) {
     <g>
       <rect x="14" y="282" width="130" height="62" rx="3" fill={TINT} />
       <Fan cx={58} cy={313} r={22} />
-      {/* grille */}
       {[0, 1, 2, 3].map((i) => (
         <line key={i} x1={92 + i * 10} y1="292" x2={92 + i * 10} y2="334" strokeWidth="0.6" />
       ))}
-      {/* power cables going up to the board and the graphics card */}
       <path d="M 144 296 C 170 296 170 250 200 252" strokeWidth="0.8" />
       <path d="M 144 304 C 180 304 190 200 214 188" strokeWidth="0.8" />
       <text
@@ -346,23 +314,17 @@ function Motherboard() {
   return (
     <g>
       <rect x="30" y="26" width="196" height="226" rx="3" fill={TINT} />
-      {/* rear I/O block and VRM heatsinks */}
       <rect x="30" y="32" width="14" height="66" rx="1" />
       <rect x="54" y="32" width="58" height="12" rx="2" />
       <rect x="54" y="48" width="12" height="56" rx="2" />
-      {/* CPU socket */}
       <rect x="92" y="66" width="44" height="44" rx="2" strokeDasharray="2 2" />
-      {/* 4 memory slots */}
       {[0, 1, 2, 3].map((i) => (
         <rect key={i} x={176 + i * 9} y="38" width="5" height="88" strokeWidth="0.7" />
       ))}
-      {/* PCIe x16 slot, a second slot, the M.2 slot */}
       <rect x="54" y="186" width="150" height="5" rx="1" />
       <rect x="54" y="232" width="150" height="4" rx="1" strokeWidth="0.7" />
       <rect x="118" y="196" width="50" height="9" rx="1" strokeDasharray="2 2" strokeWidth="0.7" />
-      {/* chipset */}
       <rect x="186" y="200" width="22" height="22" rx="2" />
-      {/* 24-pin power connector */}
       <rect x="214" y="140" width="8" height="40" rx="1" />
     </g>
   );
@@ -372,7 +334,6 @@ function Cooler({ product }) {
   const liquid = String(spec(product, "Type")).toLowerCase() === "liquid";
 
   if (liquid) {
-    // pump block on the CPU, radiator with fans at the top, two tubes between them
     const fans = (spec(product, "Radiator Size") ?? 240) >= 360 ? 3 : 2;
     return (
       <g>
@@ -388,7 +349,6 @@ function Cooler({ product }) {
     );
   }
 
-  // air tower: fins seen from the side, heat pipes, and its fan in front
   const fins = Array.from({ length: 11 }, (_, i) => 84 + i * 6);
   return (
     <g>
@@ -407,14 +367,13 @@ function Cpu() {
     <g>
       <rect x="98" y="72" width="32" height="32" rx="2" fill={TINT} />
       <rect x="104" y="78" width="20" height="20" rx="1" strokeWidth="0.7" />
-      {/* the gold triangle that shows how the CPU goes in */}
       <path d="M 99 101 L 103 101 L 99 97 Z" fill={ACCENT} stroke="none" />
     </g>
   );
 }
 
 function Ram({ product }) {
-  // "2x16GB" -> 2 sticks (2nd and 4th slots, like a real dual-channel setup), otherwise 4
+  // "2x16GB" = 2 sticks, or 4
   const sticks = /2\s?x/i.test(product.name) ? [1, 3] : [0, 1, 2, 3];
   return (
     <g>
@@ -441,7 +400,7 @@ function Storage() {
 }
 
 function Gpu({ product }) {
-  // Real length (mm) -> drawing length: a 240mm card is short, a 340mm card spans the board
+  // card length from mm to the drawing size
   const mm = spec(product, "Length") ?? 300;
   const width = Math.min(Math.max((mm / 340) * 236, 150), 250);
   const fans = mm >= 290 ? 3 : 2;
@@ -449,15 +408,12 @@ function Gpu({ product }) {
 
   return (
     <g>
-      {/* rear bracket */}
       <rect x="16" y="150" width="6" height="40" />
-      {/* card body with its fans */}
       <rect x="22" y="152" width={width} height="34" rx="4" fill={TINT} />
       {Array.from({ length: fans }, (_, i) => (
         <Fan key={i} cx={22 + gap * i + gap / 2} cy={169} r={13} />
       ))}
       {hasRgb(product) && <RgbStrip x="30" y="153" width={width - 16} height="2" />}
-      {/* PCIe connector and power plug */}
       <rect x="56" y="186" width="80" height="4" />
       <rect x={22 + width - 30} y="146" width="16" height="6" rx="1" />
     </g>

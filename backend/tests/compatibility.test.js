@@ -4,7 +4,6 @@ import { runChecks, issuesWith } from "../utils/compatibility.js";
 
 const part = (specs) => ({ specs });
 
-// A fully compatible build, changed one part at a time in the tests below
 const goodBuild = () => ({
   cpu: part({ Socket: "AM5", "Power Consumption": 120, "Integrated Graphics": "Yes" }),
   motherboard: part({ Socket: "AM5", "Memory Type": "DDR5", "Form Factor": "ATX", "M2 Slots": 2 }),
@@ -73,24 +72,24 @@ test("no GPU is fine only with integrated graphics", () => {
 test("power estimate adds 50W for the rest of the system, PSU rounded up to 50W", () => {
   const result = runChecks(goodBuild());
   assert.equal(result.estimatedPower, 120 + 220 + 50);
-  assert.equal(result.recommendedWattage, 550); // 390 * 1.3 = 507 -> 550
+  assert.equal(result.recommendedWattage, 550);
 });
 
 test("spec values are compared case-insensitively", () => {
   const build = goodBuild();
-  build.motherboard.specs.Socket = "am5"; // the CPU says "AM5"
+  build.motherboard.specs.Socket = "am5";
   assert.equal(runChecks(build).overallCompatible, true);
 });
 
 test("issuesWith only blames the part being chosen", () => {
   const build = goodBuild();
-  build.ram = part({ Type: "DDR4" }); // already wrong with the board
+  build.ram = part({ Type: "DDR4" });
 
   const am4Board = part({ Socket: "AM4", "Memory Type": "DDR4", "Form Factor": "ATX", "M2 Slots": 1 });
   const issues = issuesWith(build, "motherboard", am4Board);
   assert.equal(issues.length, 1);
   assert.match(issues[0], /socket/i);
 
-  // a fitting board causes nothing new, even though the RAM is still DDR4
+  // the RAM problem was already there, so the CPU adds nothing new
   assert.deepEqual(issuesWith(build, "cpu", build.cpu), []);
 });

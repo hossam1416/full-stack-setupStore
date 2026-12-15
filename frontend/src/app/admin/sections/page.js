@@ -14,9 +14,8 @@ import { HAIRLINE } from "@/theme/patterns";
 import ConfirmDialog from "../_components/ConfirmDialog";
 import SectionForm from "./_components/SectionForm";
 
-// /admin/sections: the top level of the shop (PC Parts, Prebuilt PCs, Furniture...).
 export default function AdminSectionsPage() {
-  // bumping `version` loads the list again (after add / edit / delete)
+  // change it to load the list again
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -25,7 +24,7 @@ export default function AdminSectionsPage() {
     [version],
   );
 
-  // editing: null = closed, "new" = add form, a section = edit form
+  // null = closed, "new" = add
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 

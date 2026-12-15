@@ -1,12 +1,8 @@
-// The help text of the manual builder: what each part is, a tip per part, what the next
-// part has to fit, and tips that depend on the parts already chosen.
-// Used by SlotRow (the open step) and BuildPanel (the problems and tips of the build).
-// Page copy, not catalog data: the products and their specs come from the API.
+// texts and tips of the manual builder
 
 const spec = (product, name) => product?.specs?.[name];
 const cpuDraw = (cpu) => spec(cpu, "Max Power") ?? spec(cpu, "Power Consumption");
 
-// Shown when a step is open: what the part does, and one tip to choose well
 export const SLOT_GUIDE = {
   motherboard: {
     what: "Everything plugs into the motherboard. It decides which CPUs (socket) and which memory (DDR4 or DDR5) you can use, and how big the case must be.",
@@ -42,8 +38,7 @@ export const SLOT_GUIDE = {
   },
 };
 
-// What a part of `slot` must match in the build so far, as short labels:
-//   ["Socket AM5", "≥ 125W TDP"]
+// what this part must match, like "Socket AM5"
 export function requirementsFor(slot, parts, check) {
   const { motherboard: board, cpu, cooler, gpu, ram } = parts;
   const pcCase = parts.case;
@@ -61,7 +56,6 @@ export function requirementsFor(slot, parts, check) {
       break;
     case "cooler":
       add(spec(cpu, "Socket"), `Socket ${spec(cpu, "Socket")}`);
-      // what the CPU really draws at full load, not just the TDP on the box
       add(cpuDraw(cpu), `≥ ${cpuDraw(cpu)}W TDP`);
       add(spec(pcCase, "Max Cooler Height"), `≤ ${spec(pcCase, "Max Cooler Height")}mm tall`);
       break;
@@ -96,8 +90,6 @@ export function requirementsFor(slot, parts, check) {
   return list;
 }
 
-// Tips about the build itself, from the specs of the chosen parts:
-// [{ text, slot }] (slot = the step to open to act on it)
 export function tipsFor(parts, check) {
   const { motherboard: board, cpu, cooler, ram, storage, gpu, psu } = parts;
   const tips = [];
@@ -148,7 +140,7 @@ export function tipsFor(parts, check) {
   return tips;
 }
 
-// Which step fixes a failed compatibility check (the part chosen later in the order)
+// the step to open for each problem
 export const FIX_SLOT = {
   "CPU & Motherboard": "cpu",
   "RAM & Motherboard": "ram",

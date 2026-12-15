@@ -21,19 +21,15 @@ const TIERS = {
   budget: { title: "Save money", text: "Clearly cheaper, still meets your needs" },
   best: { title: "Best for your budget", text: "Everything you need, without overspending" },
   premium: { title: "Worth the extra", text: "A bit over budget, clearly stronger" },
-  // only when "best" leaves a big part of the budget (build.summary says what it adds)
   max: { title: "Most powerful for your budget", text: "Uses your budget for more power" },
 };
 
-// What each coverage bar measures (the keys of build.coverage)
 const COVERAGE_LABELS = {
   gpu: "Graphics",
   cpuGaming: "CPU · games",
   cpuMulti: "CPU · multi-core",
 };
 
-// The answer of POST /builder/recommend: what the builds are made for, the notes,
-// then a card per build. When nothing fits, the reasons and a way back to the questions.
 export default function Results({ result, onRestart }) {
   const { results, notes, missing, profile } = result;
 
@@ -97,7 +93,6 @@ export default function Results({ result, onRestart }) {
   );
 }
 
-// One recommended build: price, each part with why it was chosen, compatibility, actions
 function BuildCard({ build }) {
   const tier = TIERS[build.tier];
   const highlight = build.tier === "best";
@@ -105,7 +100,7 @@ function BuildCard({ build }) {
   const products = Object.fromEntries(
     slots.map((slot) => [slot.key, build.components[slot.key].product]),
   );
-  // Parts the user already has: in the build (and in Customize / Save), not in the price or cart
+  // parts that the user has are not added to the cart
   const toBuy = slots
     .filter((slot) => !build.components[slot.key].owned)
     .map((slot) => products[slot.key]);
@@ -198,8 +193,7 @@ function BuildCard({ build }) {
   );
 }
 
-// One bar per need: green when reached, orange when close, red when far below.
-// Above 100% the bar is full and the number says by how much.
+// green = reached, orange = close, red = far
 function Coverage({ coverage }) {
   return (
     <Box sx={{ px: 2.5, py: 1.5, borderBottom: HAIRLINE, display: "grid", gap: 1 }}>
@@ -267,7 +261,6 @@ function Compatibility({ compatibility }) {
   );
 }
 
-// Opens the build in the manual builder, to swap any part
 function Customize({ products }) {
   const router = useRouter();
   return (
@@ -283,7 +276,6 @@ function Customize({ products }) {
   );
 }
 
-// Adds every part to the cart, one after another (parts out of stock are skipped)
 function AddAllToCart({ products }) {
   const { addToCart } = useShop();
   const [state, setState] = useState({ status: "idle", added: 0 });
@@ -296,7 +288,7 @@ function AddAllToCart({ products }) {
         await addToCart(product._id);
         added += 1;
       } catch {
-        // out of stock, or the cart already holds all of it: skip it
+        // skip it if there is not enough stock
       }
     }
     setState({ status: "done", added });
@@ -316,7 +308,6 @@ function AddAllToCart({ products }) {
   );
 }
 
-// Saves the build under the tier's name ("Best for your budget")
 function SaveBuild({ name, components }) {
   const [state, setState] = useState({ saving: false, saved: false, error: "" });
 

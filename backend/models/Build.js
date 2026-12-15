@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { BUILDER_SLOTS } from "../utils/builderSlots.js";
 
-// One Product reference per builder slot: { cpu: ObjectId, motherboard: ObjectId, ... }
+// one field for every part: { cpu, motherboard, ... }
 const components = Object.fromEntries(
   BUILDER_SLOTS.map((slot) => [
     slot,
@@ -22,7 +22,6 @@ const buildSchema = new mongoose.Schema(
       trim: true,
     },
     components,
-    // Price when saved (computed by the server)
     totalPrice: {
       type: Number,
       default: 0,

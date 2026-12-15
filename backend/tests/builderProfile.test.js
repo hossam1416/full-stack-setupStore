@@ -40,7 +40,7 @@ test("answers to questions that were not shown are ignored", () => {
 test("competitive gaming needs a fast gaming CPU, not a big graphics card", () => {
   const p = buildProfile({ usage: "gaming", games: ["valorant", "cs2"], refresh_rate: "240", budget: 1000 });
   assert.ok(p.targets.cpuGaming >= 80);
-  assert.ok(p.targets.gpu < 6000); // esports games run on much less than AAA games
+  assert.ok(p.targets.gpu < 6000);
   assert.ok(p.importance.cpuGaming >= p.importance.gpu - 0.01);
 });
 

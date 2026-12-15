@@ -10,9 +10,6 @@ import { sectionService } from "@/services/sectionService";
 import MonoLabel from "@/components/MonoLabel";
 import { tint, FLOATING_SHADOW } from "@/theme/patterns";
 
-// Wraps the "Shop" link: hovering it opens a panel under the bar with every
-// section and its categories. Everything comes from the database.
-// The panel is positioned against the header's toolbar, so it spans the content width.
 export default function ShopMenu({ children }) {
   const [open, setOpen] = useState(false);
   const { data: sections } = useApi(() => sectionService.listWithCategories());
@@ -39,7 +36,7 @@ export default function ShopMenu({ children }) {
               top: "100%",
               left: 0,
               right: 0,
-              // No gap under the link: the mouse moves straight into the panel without closing it
+              // no gap, or the menu closes when the mouse moves to it
               display: "grid",
               gridTemplateColumns: `repeat(${sections.length}, 1fr) 220px`,
               border: 1,

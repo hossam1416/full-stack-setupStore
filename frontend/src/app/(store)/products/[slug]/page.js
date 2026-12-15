@@ -13,7 +13,6 @@ import BuyBox from "./_components/BuyBox";
 import SpecsTable from "./_components/SpecsTable";
 import RelatedProducts from "./_components/RelatedProducts";
 
-// One product: photos + buy box, then its specs, then more from the same category.
 export default function ProductPage() {
   const { slug } = useParams();
   const { data: product, loading, error } = useApi(() => productService.get(slug), [slug]);
@@ -53,7 +52,6 @@ export default function ProductPage() {
   );
 }
 
-// / SHOP / PC PARTS / PROCESSORS  (the product's own name is the page title)
 function Breadcrumb({ product }) {
   const { data: sections } = useApi(() => sectionService.listWithCategories());
   const category = product.category;

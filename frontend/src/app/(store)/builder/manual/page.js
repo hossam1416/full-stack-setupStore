@@ -16,29 +16,22 @@ import SlotRow from "./_components/SlotRow";
 import BuildPanel from "./_components/BuildPanel";
 import BuildInsights from "./_components/BuildInsights";
 
-const HEADER_HEIGHT = 64; // the store header is sticky: the panel sticks just below it
+const HEADER_HEIGHT = 64;
 
-// The next slot without a part, starting after `from` (and wrapping around), or null
+// next empty step after this one
 function nextEmptySlot(parts, from) {
   const i = BUILDER_SLOTS.findIndex((s) => s.key === from);
   const order = [...BUILDER_SLOTS.slice(i + 1), ...BUILDER_SLOTS.slice(0, i + 1)];
   return order.find((s) => !parts[s.key])?.key ?? null;
 }
 
-// /builder/manual: the steps on the left (motherboard first, like a real build), one open
-// at a time (the next one opens by itself after a choice), the build on the right
-// (a bottom bar + sheet on phones). Drag a part onto the build or press +.
-// The build is saved in the browser as a draft.
 export default function ManualBuilderPage() {
-  const [parts, setParts] = useState(readDraft); // { motherboard: product, ... }
+  const [parts, setParts] = useState(readDraft);
   const [open, setOpen] = useState(() => nextEmptySlot(readDraft(), "case") ?? "motherboard");
-  const [dragging, setDragging] = useState(null); // { slot, product } while a card is dragged
-  const [sheetOpen, setSheetOpen] = useState(false); // the build sheet on phones
-  // The power button: "on" / "failed" for one exact set of parts. Changing a part
-  // turns the PC off again, without an effect: the saved key simply stops matching.
+  const [dragging, setDragging] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // we save the parts with the power state, so the PC turns off when a part changes
   const [power, setPower] = useState({ state: "off", key: "" });
-  // The drawing of the build: "2d" or "3d" (one value, so the desktop panel and the
-  // phone sheet show the same one)
   const [view, setView] = useState("2d");
 
   useEffect(() => saveDraft(parts), [parts]);
@@ -52,7 +45,7 @@ export default function ManualBuilderPage() {
 
   const powerKey = JSON.stringify(components);
   const powerState = power.key === powerKey ? power.state : "off";
-  // On: every check passes. Off again on a second press. Problems: "failed" (shown in red)
+  // red if there is a compatibility problem
   function pressPower() {
     if (powerState === "on") return setPower({ state: "off", key: powerKey });
     setPower({ state: check?.overallCompatible ? "on" : "failed", key: powerKey });
@@ -84,7 +77,7 @@ export default function ManualBuilderPage() {
       }}
       onPickSlot={(slot) => {
         setOpen(slot);
-        setSheetOpen(false); // on phones, close the sheet to show the row
+        setSheetOpen(false);
       }}
     />
   );
@@ -103,7 +96,7 @@ export default function ManualBuilderPage() {
       <Box
         sx={{
           display: "grid",
-          // minmax(0, 1fr): the column never grows wider than the screen because of a long row
+          // stops long rows from making the page wider
           gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 360px" },
           gap: 4,
           alignItems: "start",
@@ -111,7 +104,7 @@ export default function ManualBuilderPage() {
       >
         <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.5 }}>
           {BUILDER_SLOTS.map((slot, index) => {
-            // the other chosen parts: each option is checked against them
+            // all the parts except this one
             const { [slot.key]: _own, ...others } = components;
             return (
               <SlotRow
@@ -131,17 +124,14 @@ export default function ManualBuilderPage() {
             );
           })}
 
-          {/* tips, power used and CPU/GPU balance, right under the steps */}
           <BuildInsights parts={parts} check={check} onOpen={setOpen} />
         </Box>
 
-        {/* desktop: the build stays in view on the right */}
         <Box
           sx={{
             display: { xs: "none", lg: "block" },
             position: "sticky",
             top: HEADER_HEIGHT + 16,
-            // taller than the screen: it scrolls inside instead of being cut off
             maxHeight: `calc(100vh - ${HEADER_HEIGHT + 32}px)`,
             overflowY: "auto",
           }}
@@ -150,7 +140,6 @@ export default function ManualBuilderPage() {
         </Box>
       </Box>
 
-      {/* phone / tablet: a bar at the bottom that opens the build */}
       <Box sx={{ display: { lg: "none" }, height: 72 }} />
       <ButtonBase
         onClick={() => setSheetOpen(true)}
@@ -193,7 +182,6 @@ export default function ManualBuilderPage() {
         sx={{ display: { lg: "none" } }}
         slotProps={{ paper: { sx: { maxHeight: "85vh" } } }}
       >
-        {/* a clear way back to the parts list (tapping outside the sheet also closes it) */}
         <Box
           sx={{
             position: "sticky",

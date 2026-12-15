@@ -18,7 +18,7 @@ import DeliveryForm, {
 } from "./_components/DeliveryForm";
 import OrderReview from "./_components/OrderReview";
 
-// The details are remembered in this browser, so the next order is filled in already.
+// saved in the browser for the next order
 const SAVED_KEY = "deliveryDetails";
 
 export default function CheckoutPage() {
@@ -66,13 +66,11 @@ function Checkout({ items }) {
     setPlacing(true);
     setError("");
     try {
-      // One request: the server reserves the stock, creates the order and empties the cart
       const order = await orderService.create(toShippingAddress(details));
       saveDetails(details);
       clearCartCount();
       router.replace(`/order-confirmation?orderId=${order._id}`);
     } catch (err) {
-      // e.g. someone bought the last one meanwhile: the message says which product
       setError(err.message);
       setPlacing(false);
     }
@@ -104,16 +102,16 @@ function loadDetails(user) {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY));
     if (saved) return { ...EMPTY_DETAILS, ...saved, notes: "" };
   } catch {
-    // nothing saved, or storage blocked
+    // localStorage can be blocked
   }
   return { ...EMPTY_DETAILS, fullName: user?.username ?? "" };
 }
 
 function saveDetails({ notes, ...details }) {
   try {
-    localStorage.setItem(SAVED_KEY, JSON.stringify(details)); // notes are for one order only
+    localStorage.setItem(SAVED_KEY, JSON.stringify(details)); // notes are for this order only
   } catch {
-    // storage blocked: just not remembered
+    // localStorage can be blocked
   }
 }
 

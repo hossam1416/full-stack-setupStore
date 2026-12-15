@@ -7,9 +7,6 @@ import ThemeToggle from "@/components/ThemeToggle";
 import MonoLabel from "@/components/MonoLabel";
 import FadeIn from "@/components/FadeIn";
 
-// Login / register / forgot / reset share this screen:
-// the form on one side, a brand panel on the other (hidden on phones).
-// Logged-in users never see it (GuestOnly sends them to the dashboard).
 export default function AuthLayout({ children }) {
   return (
     <GuestOnly>
@@ -38,7 +35,6 @@ const POINTS = [
   ["Track", "Every order, from pending to delivered"],
 ];
 
-// The right half (desktop only): the brand.
 function BrandPanel() {
   return (
     <Box

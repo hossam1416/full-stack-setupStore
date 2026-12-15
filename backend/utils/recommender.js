@@ -1,23 +1,6 @@
-// PC recommendation engine.
-//
-//   profile (from builderProfile.js)  ->  up to 3 builds: budget / best / premium
-//
-// The idea: first REACH what the user needs (the profile's targets), then spend the rest
-// where it is still worth something. A part far above the need adds little, so the money
-// goes to a balanced build instead of the biggest number.
-//
-// Steps:
-//   1. Load every in-stock part of every builder slot.
-//   2. Technical filters (VRAM, NVIDIA, RAM size...): never relaxed.
-//   3. Look filters (color, RGB, brands): relaxed one by one if nothing fits.
-//   4. Try every CPU x GPU pair, build the cheapest SOUND platform around it (a board that
-//      can feed the CPU, a cooler for its real heat, an SSD to boot from, a PSU with
-//      headroom...) and score it against the targets.
-//   5. Per tier: the best score within the tier's price limit, then spend the leftover
-//      on upgrades (RAM, storage, PSU).
-//
-// Parts the user already owns (real products from the store) become the only choice
-// of their slot, at price 0: every compatibility rule applies to them as usual.
+// 1. remove the parts that don't match what the user needs
+// 2. try every CPU with every GPU, with the cheapest parts that work with them
+// 3. give each build a score and pick the best ones for the budget
 
 import { loadAllParts, loadSelectedParts } from "./builderParts.js";
 import { BUILDER_SLOTS } from "./builderSlots.js";
@@ -27,45 +10,36 @@ import { scoreProducts } from "./performance.js";
 const METRICS = ["gpu", "cpuGaming", "cpuMulti"];
 const METRIC_SLOT = { gpu: "gpu", cpuGaming: "cpu", cpuMulti: "cpu" };
 
-// Builds within this many points count as equal: the cheaper one wins
+// builds with almost the same score: take the cheaper one
 const SCORE_TOLERANCE = 2;
-// Going above a target is worth at most this much more (x the profile's "over")
+// limit on the extra score for going above the target
 const MAX_OVER = 1;
-// Soft preferences (NVIDIA for ray tracing, a newer platform for upgrades) add this
 const PREFERENCE_BONUS = 3;
-// Extra cooling headroom when the user wants a quiet PC
 const QUIET_TDP_HEADROOM = 1.3;
-// A CPU that draws this much, or a CPU + GPU that cost this much, needs more than an
-// entry board (A520 / A620 / H610)
+// these need a better board than the entry ones
 const STRONG_CPU_DRAW = 150;
 const PREMIUM_PAIR_PRICE = 750;
 const ENTRY_CHIPSETS = ["a520", "a620", "h610"];
-// From this CPU + GPU price, 16GB of RAM would hold the build back: 32GB at least
+// expensive builds get at least 32GB
 const RAM_32_FROM = 600;
-// From this PSU size, a cheap bronze unit isn't good enough: gold or better
+// big PSUs should be gold or better
 const GOLD_FROM_WATTS = 750;
-// A leftover-budget PSU upgrade buys efficiency, not this many more watts
 const PSU_UPGRADE_MAX_EXTRA_WATTS = 200;
-// Games: a graphics card this fast needs a CPU with at least (GPU speed / this) gaming speed,
-// or the CPU holds it back (RTX 5090 -> 96, RTX 4080 SUPER -> 57). Missing points cost score.
+// a fast GPU needs a fast CPU, or it will be limited
 const GPU_PER_CPU_POINT = 500;
 const BOTTLENECK_PENALTY = 0.6;
-// Below this share of a target, the result says the budget falls short
+// under 90% of the target we tell the user
 const REACH_NOTE_BELOW = 0.9;
-// When the best build costs less than this share of the budget, the result explains the
-// money left, and offers the most powerful build within the budget (if power helps)
+// under 70% of the budget we explain the money left
 const LEFTOVER_FROM = 0.7;
-// More power helps a use when going above its targets is worth at least this much
-// (sum of importance x over): gaming, creative and AI yes, office work no
+// more power is not useful for every usage (office work)
 const POWER_HELPS_FROM = 0.15;
-// The most powerful build is only offered when it is this much stronger than the best one
 const MAX_MIN_GAIN = 1.15;
-// Builds within this share of power count as equal: the cheaper one wins
 const POWER_TOLERANCE = 0.03;
 
 const NEW_PLATFORMS = ["am5", "lga1851"];
 
-// Look requirements are relaxed in this order when no build fits
+// if nothing fits, we drop these one by one
 const RELAX_ORDER = ["color", "rgb", "cpuBrand", "gpuBrand"];
 const RELAX_NOTES = {
   color: "No case in your color fits this build, so we ignored the color",
@@ -90,7 +64,6 @@ const num = (product, name) => getNumber(product, name) ?? 0;
 const idOf = (product) => product._id.toString();
 const efficiencyOf = (psu) => EFFICIENCY_RANK[norm(getSpec(psu, "Efficiency"))] ?? 0;
 
-// NVIDIA / AMD / Intel, from the Chipset spec or, as a fallback, from the name
 const gpuChipset = (gpu) => {
   const chipset = norm(getSpec(gpu, "Chipset"));
   if (chipset) return chipset;
@@ -102,15 +75,12 @@ const gpuChipset = (gpu) => {
   return "";
 };
 
-// ---- Filters ----
-
-// Hard requirements. A part that fails them is never recommended.
+// needs that we never drop
 const technicalFilter = (parts, profile, scores) => {
   const { min, require: req, importance } = profile;
   const needsCpuGaming = importance.cpuGaming > 0;
 
   return {
-    // The engine can only judge a CPU it can score
     cpu: parts.cpu.filter(
       (p) =>
         scores.cpuMulti.has(idOf(p)) &&
@@ -130,11 +100,11 @@ const technicalFilter = (parts, profile, scores) => {
         (!req.compact || ["mini-itx", "micro-atx"].includes(norm(getSpec(p, "Form Factor")))),
     ),
     ram: parts.ram.filter((p) => num(p, "Capacity") >= (min.ramGB ?? 0)),
-    // The drive the PC boots from is an SSD: a hard drive would make the whole PC feel slow
+    // Windows on a hard drive is too slow
     storage: parts.storage.filter(
       (p) => num(p, "Capacity") >= (min.storageGB ?? 0) && norm(getSpec(p, "Type")) !== "hdd",
     ),
-    // A compact case is one that cannot take a full-size (ATX) motherboard
+    // compact = doesn't fit an ATX board
     case: parts.case.filter(
       (p) =>
         !req.compact ||
@@ -145,8 +115,7 @@ const technicalFilter = (parts, profile, scores) => {
   };
 };
 
-// Soft requirements, relaxed when nothing fits. Color and RGB apply to the case,
-// the part that defines how the PC looks.
+// looks, dropped if nothing fits
 const lookFilter = (pool, looks) => ({
   ...pool,
   cpu: looks.cpuBrand ? pool.cpu.filter((p) => norm(p.brand).includes(looks.cpuBrand)) : pool.cpu,
@@ -158,7 +127,6 @@ const lookFilter = (pool, looks) => ({
   ),
 });
 
-// Explains why a slot has no candidate at all
 const missingReasons = (pool, profile) => {
   const { min, require: req } = profile;
   const reasons = [];
@@ -191,12 +159,8 @@ const missingReasons = (pool, profile) => {
   return reasons;
 };
 
-// ---- Building the platform ----
+// lists are sorted by price, so find() gives the cheapest part that fits
 
-// Each pick* function returns the cheapest part that fits, or undefined when nothing fits.
-// Every list in the pool is sorted by price, so .find() returns the cheapest match.
-
-// Coolers that support the CPU socket and can handle its real heat (Max Power)
 const pickCoolers = (cpu, pool, profile) => {
   const socket = norm(getSpec(cpu, "Socket"));
   const tdpNeeded = (drawOf(cpu) ?? 0) * (profile.prefer.quiet ? QUIET_TDP_HEADROOM : 1);
@@ -205,7 +169,7 @@ const pickCoolers = (cpu, pool, profile) => {
     (c) => getList(c, "Socket Support").includes(socket) && num(c, "Max TDP") >= tdpNeeded,
   );
 
-  // Quiet PC: quietest first (pickCoolerAndCase then takes the first one that fits)
+  // quiet PC: lowest noise first
   return profile.prefer.quiet
     ? [...coolers].sort(
         (a, b) => num(a, "Noise Level") - num(b, "Noise Level") || a.price - b.price,
@@ -213,8 +177,6 @@ const pickCoolers = (cpu, pool, profile) => {
     : coolers;
 };
 
-// A board for this CPU: same socket, and more than an entry chipset for a power-hungry CPU
-// or an expensive build (an RTX 5090 doesn't go on the cheapest board of the store)
 const boardsFor = (cpu, gpu, pool) => {
   const socket = norm(getSpec(cpu, "Socket"));
   const strong =
@@ -226,7 +188,6 @@ const boardsFor = (cpu, gpu, pool) => {
   );
 };
 
-// NVMe needs an M.2 slot on the board; NVMe is preferred when the profile asks for it
 const pickStorage = (board, pool, profile) => {
   const hasM2 = num(board, "M2 Slots") >= 1;
   const isNvme = (s) => norm(getSpec(s, "Interface")) === "nvme";
@@ -237,7 +198,6 @@ const pickStorage = (board, pool, profile) => {
   );
 };
 
-// The case must fit the board, the GPU, and the cooler (air height or liquid radiator)
 const fitsCase = (pcCase, board, gpu, cooler) => {
   const formFactor = norm(getSpec(board, "Form Factor"));
   const gpuLength = gpu ? getNumber(gpu, "Length") : undefined;
@@ -253,8 +213,6 @@ const fitsCase = (pcCase, board, gpu, cooler) => {
   );
 };
 
-// PSU sized from the real parts: enough watts (with headroom and the GPU maker's minimum),
-// the size the case takes, and gold or better for big units
 const pickPsu = (parts, pool) => {
   const { recommendedWattage } = runChecks(parts);
   const caseSizes = getList(parts.case, "PSU Form Factor");
@@ -267,8 +225,7 @@ const pickPsu = (parts, pool) => {
   );
 };
 
-// Cooler, case and PSU are chosen together: a tall cooler can rule out a cheap case,
-// and a small case can need a (pricier) SFX power supply
+// chosen together, because a tall cooler or a small case changes the others
 const pickCoolerCaseAndPsu = (cpu, gpu, board, coolers, pool, profile, others) => {
   let best;
 
@@ -281,21 +238,19 @@ const pickCoolerCaseAndPsu = (cpu, gpu, board, coolers, pool, profile, others) =
 
       const cost = cooler.price + pcCase.price + psu.price;
       if (!best || cost < best.cost) best = { cooler, pcCase, psu, cost };
-      break; // cases are sorted by price: the first that works is the cheapest for this cooler
+      break; // sorted by price, so the first one is the cheapest
     }
-    // Coolers are sorted quietest first: the first fit is the quietest
     if (best && profile.prefer.quiet) break;
   }
 
   return best;
 };
 
-// Cheapest sound motherboard + RAM + storage + cooler + case + PSU for a CPU/GPU pair
+// cheapest parts that work with this CPU and GPU
 const cheapestPlatform = (cpu, gpu, pool, profile) => {
   const coolers = pickCoolers(cpu, pool, profile);
   if (!coolers.length) return null;
 
-  // A strong CPU + GPU with 16GB of RAM would be held back by the memory
   const minRam = cpu.price + (gpu?.price ?? 0) >= RAM_32_FROM ? 32 : 0;
   let best = null;
 
@@ -328,25 +283,19 @@ const cheapestPlatform = (cpu, gpu, pool, profile) => {
   return best;
 };
 
-// ---- Scoring ----
-
-// How well a speed covers its target: 1 = exactly reached. Above the target it keeps
-// growing a little (profile.over), below it falls in proportion.
+// 1 = target reached, more than that adds only a little
 const coverage = (value, target, over) => {
   const ratio = value / target;
   return Math.min(ratio, 1) + over * Math.min(Math.max(ratio - 1, 0), MAX_OVER);
 };
 
-// The speeds of a CPU / GPU pair, on the absolute scales (0 when there is no GPU)
 const speedsOf = (cpu, gpu, scores) => ({
   gpu: gpu ? (scores.gpu.get(idOf(gpu))?.value ?? 0) : 0,
   cpuGaming: scores.cpuGaming.get(idOf(cpu))?.value ?? 0,
   cpuMulti: scores.cpuMulti.get(idOf(cpu))?.value ?? 0,
 });
 
-// Score of a pair (about 100 when every target is exactly reached), its "reach": the share
-// of the most-missed target (1 = everything reached), and its raw "power": the same sum
-// without the limit above the targets (for the "most powerful for your budget" build)
+// reach: the weakest speed compared to its target
 const scorePair = (cpu, gpu, profile, scores) => {
   const speeds = speedsOf(cpu, gpu, scores);
   let score = 0;
@@ -364,7 +313,7 @@ const scorePair = (cpu, gpu, profile, scores) => {
   score *= 100;
   power *= 100;
 
-  // Games: a CPU too slow for the graphics card holds it back
+  // slow CPU with a fast GPU loses points
   if (gpu && profile.importance.cpuGaming > 0) {
     const needed = speeds.gpu / GPU_PER_CPU_POINT;
     if (speeds.cpuGaming < needed) {
@@ -381,15 +330,13 @@ const scorePair = (cpu, gpu, profile, scores) => {
   return { score: Math.round(score * 10) / 10, power: Math.round(power * 10) / 10, reach, speeds };
 };
 
-// Every CPU x GPU pair with its cheapest sound platform and its score
 const findCandidates = (pool, profile, scores) => {
-  // null = no graphics card in the build: tried only when one is not required
+  // null = build without a GPU
   const gpuOptions = profile.require.gpu ? pool.gpu : [null, ...pool.gpu];
   const candidates = [];
 
   for (const cpu of pool.cpu) {
     for (const gpu of gpuOptions) {
-      // No graphics card at all: the CPU must have integrated graphics
       if (!gpu && norm(getSpec(cpu, "Integrated Graphics")) !== "yes") continue;
 
       const platform = cheapestPlatform(cpu, gpu, pool, profile);
@@ -406,7 +353,7 @@ const findCandidates = (pool, profile, scores) => {
   return candidates;
 };
 
-// Best score within the limit; near-equal scores go to the cheaper build
+// best score under the limit
 const pickBest = (candidates, limit) => {
   const affordable = candidates.filter((c) => c.total <= limit);
   if (!affordable.length) return null;
@@ -417,8 +364,7 @@ const pickBest = (candidates, limit) => {
     .sort((a, b) => a.total - b.total)[0];
 };
 
-// The most raw power within the limit (no cap above the targets); near-equal power goes
-// to the cheaper build
+// most power under the limit
 const pickStrongest = (candidates, limit) => {
   const affordable = candidates.filter((c) => c.total <= limit);
   if (!affordable.length) return null;
@@ -429,20 +375,13 @@ const pickStrongest = (candidates, limit) => {
     .sort((a, b) => a.total - b.total)[0];
 };
 
-// Does going above the targets still help this use? (office work: no)
 const powerHelps = (profile) =>
   METRICS.reduce((sum, m) => sum + profile.importance[m] * profile.over[m], 0) >=
   POWER_HELPS_FROM;
 
-// The best build leaves a big part of the budget unspent
 const leavesMoney = (best, profile) => best.total < profile.budget * LEFTOVER_FROM;
 
-// Chooses the builds of each tier. "best" is chosen first, then the others are
-// only kept when they are really different from it:
-//   budget:  clearly cheaper (at most 90% of the best build's price)
-//   max:     when "best" leaves a big part of the budget: the most powerful build within
-//            the budget, if more power helps this use and it is clearly stronger
-//   premium: clearly stronger (more than SCORE_TOLERANCE points); not with "max"
+// the other builds are shown only if they are really different from the best one
 const pickTiers = (candidates, profile) => {
   const { budget: budgetRatio, best: bestRatio, premium: premiumRatio } = profile.tiers;
   const picks = [];
@@ -460,7 +399,7 @@ const pickTiers = (candidates, profile) => {
       const strongest = pickStrongest(candidates, profile.budget);
       if (strongest && strongest.power >= best.power * MAX_MIN_GAIN) {
         picks.push({ tier: "max", picked: strongest, limit: profile.budget });
-        return picks; // "max" is already stronger than an over-budget premium build
+        return picks;
       }
     }
   }
@@ -477,8 +416,7 @@ const pickTiers = (candidates, profile) => {
   return picks;
 };
 
-// Spends the money left under the limit on more RAM, more storage, a better PSU.
-// Upgrades stop at twice what the user needs: 64GB of RAM does nothing for a gamer.
+// spend the money left on RAM, storage and PSU
 const upgrade = (picked, limit, pool, profile) => {
   const maxRam = Math.max((profile.min.ramGB ?? 16) * 2, 32);
   const maxStorage = Math.max((profile.min.storageGB ?? 1000) * 2, 2000);
@@ -487,7 +425,7 @@ const upgrade = (picked, limit, pool, profile) => {
 
   const swap = (slot, options) => {
     const current = build.parts[slot];
-    // The user's own part stays: no point selling them a second one
+    // don't upgrade a part that the user already has
     if (!current || current.owned) return;
 
     const choice = options.find((p) => {
@@ -533,7 +471,6 @@ const upgrade = (picked, limit, pool, profile) => {
     );
   }
 
-  // A more efficient PSU of about the same size (the cheapest such step up, not a 1000W unit)
   if (psu) {
     const caseSizes = getList(build.parts.case, "PSU Form Factor");
     swap(
@@ -551,11 +488,8 @@ const upgrade = (picked, limit, pool, profile) => {
   return build;
 };
 
-// ---- Output ----
-
 const percent = (ratio) => Math.round(ratio * 100);
 
-// "Covers 128% of what 1440p · High settings needs" / "Reaches 85% of..."
 const coverText = (ratio, goal) =>
   ratio >= 1
     ? `Covers ${percent(ratio)}% of what ${goal} needs`
@@ -570,7 +504,6 @@ const reasonFor = (slot, product, build, profile, checks) => {
 
   switch (slot) {
     case "cpu": {
-      // the CPU speed that matters most for this use
       const metric = importance.cpuGaming >= importance.cpuMulti ? "cpuGaming" : "cpuMulti";
       if (!targets[metric]) return "Fast enough for your use, within budget";
       const kind = metric === "cpuGaming" ? "Gaming speed" : "Multi-core speed";
@@ -598,7 +531,7 @@ const reasonFor = (slot, product, build, profile, checks) => {
   }
 };
 
-// How much of each target the build reaches, in % (only the targets that count)
+// % of each target
 const coverageOf = (build, profile) =>
   Object.fromEntries(
     METRICS.filter((m) => profile.targets[m] && profile.importance[m]).map((m) => [
@@ -617,7 +550,6 @@ const formatBuild = (tier, build, profile, scores) => {
     const { _id, name, slug, price, images, brand, specs, stock } = product;
     const source = (metric) => scores[metric].get(idOf(product))?.source;
     components[slot] = {
-      // An owned part shows its store price, but it is not counted in totalPrice
       product: {
         _id,
         name,
@@ -645,8 +577,6 @@ const formatBuild = (tier, build, profile, scores) => {
   };
 };
 
-// ---- Entry points ----
-
 const SLOT_NAMES = {
   cpu: "CPU",
   motherboard: "motherboard",
@@ -658,8 +588,7 @@ const SLOT_NAMES = {
   cooler: "cooler",
 };
 
-// The user's own parts as the only choice of their slot, at price 0
-// (storePrice keeps the real price for display)
+// parts that the user has are the only choice in their slot, with price 0
 const ownedPool = (owned) =>
   Object.fromEntries(
     Object.entries(owned).map(([slot, product]) => [
@@ -668,7 +597,6 @@ const ownedPool = (owned) =>
     ]),
   );
 
-// "The best build reaches 80% of 4K · Ultra; about JOD 2,300 would reach it fully"
 const reachNote = (picked, candidates, profile) => {
   if (!picked || picked.reach >= REACH_NOTE_BELOW) return null;
 
@@ -679,8 +607,6 @@ const reachNote = (picked, candidates, profile) => {
   return `With this budget the build reaches about ${percent(picked.reach)}% of what ${profile.goal} needs.${fully}`;
 };
 
-// "Everything 1080p · High settings needs costs about JOD 910: the other JOD 2,090 would add
-// power you'd hardly notice there." Only when the best build leaves a big part of the budget.
 const leftoverNote = (picks, results, profile) => {
   const best = picks.find((p) => p.tier === "best");
   if (!best || !leavesMoney(best.picked, profile)) return null;
@@ -697,9 +623,6 @@ const leftoverNote = (picks, results, profile) => {
   );
 };
 
-// What the "max" build gains over the best one, e.g.
-// "Graphics about 60% faster and CPU about 20% faster than the best match. ..."
-// Only the speeds that count for this use, and only real gains (10% or more).
 const maxSummary = (max, best, profile) => {
   const { importance, targets } = profile;
   const cpuMetric = importance.cpuGaming >= importance.cpuMulti ? "cpuGaming" : "cpuMulti";
@@ -716,10 +639,8 @@ const maxSummary = (max, best, profile) => {
   return `${faster}More than ${profile.goal} needs: headroom for heavier work or a higher resolution later.`;
 };
 
-// Pure function: takes the parts already loaded, so it can be tested without a database.
-// owned: { slot: product } of parts the user already has
+// no database here, so we can test it
 export const recommendFromParts = (parts, profile, owned = {}) => {
-  // Owned parts are scored with the store's parts, so their scores use the same scale
   const withOwned = (slot) => {
     const own = owned[slot];
     if (!own) return parts[slot];
@@ -732,8 +653,7 @@ export const recommendFromParts = (parts, profile, owned = {}) => {
   const mine = ownedPool(owned);
   const notes = [...profile.notes];
 
-  // Technical filters never remove an owned part, but the user is told when it is
-  // below what their use needs
+  // keep the user's part, but tell them if it's weak
   const ownedCheck = technicalFilter({ ...parts, ...mine }, profile, scores);
   for (const slot of Object.keys(mine)) {
     if (!ownedCheck[slot].length) {
@@ -754,7 +674,6 @@ export const recommendFromParts = (parts, profile, owned = {}) => {
   let pool = technical;
 
   for (;;) {
-    // Looks (color, brand) never remove an owned part either
     pool = { ...lookFilter(technical, looks), ...mine };
     candidates = findCandidates(pool, profile, scores);
     picks = pickTiers(candidates, profile);
@@ -782,7 +701,6 @@ export const recommendFromParts = (parts, profile, owned = {}) => {
     formatBuild(tier, upgrade(picked, limit, pool, profile), profile, scores),
   );
 
-  // A big part of the budget left: say why, and what the "max" build adds
   const leftover = leftoverNote(picks, results, profile);
   if (leftover) notes.push(leftover);
   const max = picks.find((p) => p.tier === "max");
@@ -812,8 +730,6 @@ export const recommendFromParts = (parts, profile, owned = {}) => {
   return { notes, results, missing };
 };
 
-// Loads the store's parts and the user's own parts (a wrong id or a product from
-// another slot is a 400, from loadSelectedParts)
 export const recommend = async (profile) => {
   const [parts, owned] = await Promise.all([loadAllParts(), loadSelectedParts(profile.owned)]);
 

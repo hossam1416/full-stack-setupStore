@@ -11,9 +11,7 @@ import {
   DialogTitle,
 } from "@mui/material";
 
-// "Are you sure?" before deleting something. Used by the admin pages.
-//   <ConfirmDialog open title="Delete PC Parts?" text="..." onConfirm={async () => ...} onClose={...} />
-// onConfirm may throw: its message is shown in the dialog (e.g. "still used by 3 categories").
+// if onConfirm throws, the message is shown in the dialog
 export default function ConfirmDialog({
   open,
   title,

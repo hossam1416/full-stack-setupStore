@@ -31,7 +31,6 @@ export default function CartPage() {
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      {/* a failed request is not an empty cart: say so instead */}
       {error ? (
         <Alert severity="error">
           We couldn&apos;t load your cart. Refresh the page to try again.
@@ -39,21 +38,19 @@ export default function CartPage() {
       ) : loading ? (
         <Skeleton variant="rounded" height={360} />
       ) : (
-        // Edits happen inside CartView, starting from the loaded cart
         <CartView initialItems={cart?.items ?? []} />
       )}
     </Container>
   );
 }
 
-// The cart lines and the summary. Every change updates the screen first and then the
-// server (through ShopContext, so the header badge follows); a failed change is undone.
+// change the screen first, then the server, and go back if it fails
 function CartView({ initialItems }) {
   const { setCartQuantity, removeFromCart, clearCart, addToCart, isFavorite, toggleFavorite } =
     useShop();
   const [items, setItems] = useState(initialItems);
-  const [errors, setErrors] = useState({}); // productId -> message
-  const [toast, setToast] = useState(null); // { message, undo }
+  const [errors, setErrors] = useState({});
+  const [toast, setToast] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const setError = (id, message) => setErrors((all) => ({ ...all, [id]: message }));
@@ -74,7 +71,6 @@ function CartView({ initialItems }) {
     }
   }
 
-  // Removes the line, then offers Undo (which puts it back at the same place).
   async function remove(item, message = `Removed ${item.product.name}`) {
     const id = item.product._id;
     const index = items.findIndex((i) => i.product._id === id);
@@ -99,7 +95,7 @@ function CartView({ initialItems }) {
     remove(item, `Moved ${item.product.name} to favorites`);
   }
 
-  // One request empties the cart. If it fails, the items come back with a message.
+  // if it fails the items come back
   async function emptyCart() {
     setConfirmClear(false);
     const all = items;
@@ -160,7 +156,6 @@ function CartView({ initialItems }) {
               overflow: "hidden",
             }}
           >
-            {/* a removed line folds away; the ones under it move up */}
             <AnimatePresence initial={false}>
               {items.map((item, i) => (
                 <motion.div
@@ -198,7 +193,6 @@ function CartView({ initialItems }) {
         autoHideDuration={5000}
         onClose={(_, reason) => reason !== "clickaway" && setToast(null)}
         message={toast?.message}
-        // an error message has nothing to undo
         action={
           toast?.undo && (
             <Button
@@ -229,7 +223,6 @@ function CartView({ initialItems }) {
   );
 }
 
-// Empty cart: a way back to the shop, and a few in-stock favorites to start from.
 function EmptyCart() {
   const { data: favorites } = useApi(() => favoriteService.list());
   const suggestions = (favorites ?? []).filter((p) => p.stock > 0).slice(0, 3);

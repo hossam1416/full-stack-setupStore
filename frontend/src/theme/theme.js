@@ -2,14 +2,13 @@
 
 import { createTheme } from "@mui/material/styles";
 
-// Fonts are loaded in app/layout.js and exposed as CSS variables.
 export const FONTS = {
-  display: "var(--font-display), system-ui, sans-serif", // Bungee Inline: big titles only (h1, h2)
-  body: "var(--font-body), system-ui, sans-serif", // Chivo: text and smaller headings
-  mono: "var(--font-mono), ui-monospace, monospace", // Chivo Mono: prices, specs, labels
+  display: "var(--font-display), system-ui, sans-serif",
+  body: "var(--font-body), system-ui, sans-serif",
+  mono: "var(--font-mono), ui-monospace, monospace",
 };
 
-// h1 / h2: Bungee Inline has a single weight (400) and only capital letters.
+// this font has one weight only
 const display = {
   fontFamily: FONTS.display,
   fontWeight: 400,
@@ -17,21 +16,18 @@ const display = {
   letterSpacing: "0.01em",
 };
 
-// h3 - h6: Chivo, bold
 const heading = (fontWeight = 700) => ({ fontFamily: FONTS.body, fontWeight, lineHeight: 1.2 });
 
-// Two color schemes in one theme. MUI turns every color into a CSS variable
-// (var(--mui-palette-...)), so switching light <-> dark only swaps a class on <html>:
-// no page reload and no flash of the wrong colors.
+// the colors are CSS variables, so changing the mode doesn't reload the page
 const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
 
   colorSchemes: {
     light: {
       palette: {
-        primary: { main: "#b91c1c", light: "#dc2626", dark: "#991b1b" }, // crimson
+        primary: { main: "#b91c1c", light: "#dc2626", dark: "#991b1b" },
         success: { main: "#16a34a" },
-        // a pinker red than the primary, so an error never looks like a normal button
+        // different from the main red
         error: { main: "#e11d48" },
         warning: { main: "#d97706" },
         background: { default: "#f7f5f5", paper: "#ffffff" },
@@ -52,7 +48,6 @@ const theme = createTheme({
     },
   },
 
-  // Sharp, technical corners (MUI multiplies this: borderRadius: 2 = 8px)
   shape: { borderRadius: 4 },
 
   typography: {

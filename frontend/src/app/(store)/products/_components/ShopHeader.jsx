@@ -6,16 +6,12 @@ import { Box, ButtonBase, Typography } from "@mui/material";
 import MonoLabel from "@/components/MonoLabel";
 import { clearKeys } from "./useShopParams";
 
-// Breadcrumb, title and (inside a section) the category tabs.
-//   / SHOP / PC PARTS / PROCESSORS
-//   Processors
-//   [All] [Processors] [Graphics Cards] ...
 export default function ShopHeader({ section, category, search, params, update, filterKeys }) {
   const title = search
     ? `Results for "${search}"`
     : (category?.name ?? section?.name ?? "All products");
 
-  // Changing category also drops the filters: "Socket" means nothing for chairs.
+  // the old filters don't fit the new category
   const selectCategory = (slug) => update({ category: slug, ...clearKeys(filterKeys) });
 
   return (
@@ -86,7 +82,6 @@ function Breadcrumb({ section, category }) {
   );
 }
 
-// A category tab; the blue underline slides to the selected one.
 function Tab({ label, active, onClick }) {
   return (
     <ButtonBase

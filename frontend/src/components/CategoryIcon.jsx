@@ -27,8 +27,6 @@ const SLOT_ICONS = {
   cooler: AcUnitOutlinedIcon,
 };
 
-// An icon for the kind of product: builder categories by their slot, others by a word
-// in their name (this only picks the icon, nothing else depends on it).
 export default function CategoryIcon({ category, sx }) {
   const SlotIcon = SLOT_ICONS[category?.builderSlot];
   if (SlotIcon) return <SlotIcon sx={sx} />;
@@ -44,7 +42,6 @@ export default function CategoryIcon({ category, sx }) {
   return <Inventory2OutlinedIcon sx={sx} />;
 }
 
-// Shown where a product photo would be when the admin hasn't added one yet.
 export function ImagePlaceholder({ category, iconSize = 44 }) {
   return (
     <Box

@@ -11,9 +11,6 @@ import { FREE_DELIVERY_FROM, deliveryFeeFor, formatPrice } from "@/utils/format"
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 
-// The box next to the cart: items, delivery, total, checkout button.
-// `total` is the items only; the delivery fee is added here.
-// `problem` (an out-of-stock item...) disables checkout and says why.
 export default function CartSummary({ itemCount, total, problem }) {
   const delivery = deliveryFeeFor(total);
 
@@ -86,8 +83,6 @@ export default function CartSummary({ itemCount, total, problem }) {
   );
 }
 
-// "Add JOD 23.00 more for free delivery" with a bar that fills up as the cart grows,
-// or a green "Free delivery" once the total reaches FREE_DELIVERY_FROM.
 function FreeDelivery({ total }) {
   const reached = total >= FREE_DELIVERY_FROM;
   const progress = Math.min(total / FREE_DELIVERY_FROM, 1);

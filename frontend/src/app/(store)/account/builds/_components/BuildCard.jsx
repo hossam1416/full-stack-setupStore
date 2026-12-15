@@ -25,16 +25,10 @@ import { HAIRLINE } from "@/theme/patterns";
 import { BUILDER_SLOTS as SLOTS } from "@/utils/builderSlots";
 import { saveDraft } from "@/app/(store)/builder/_components/draft";
 
-// One saved build as a parts sheet:
-//   Gaming rig · saved 12 Nov 2026 · 7 / 8 parts          JOD 1,180.00
-//   CPU          Ryzen 7 7800X3D                          JOD 349.00
-//   Cooler       —
-//   ...
-//   [Add to cart]                                                 [🗑]
 export default function BuildCard({ build, onDelete }) {
   const parts = SLOTS.map((slot) => ({ ...slot, product: build.components?.[slot.key] }));
   const chosen = parts.filter((part) => part.product);
-  // What the same parts cost today (prices change, products get deleted)
+  // prices may change after the build is saved
   const priceNow = chosen.reduce((sum, part) => sum + part.product.price, 0);
   const priceChanged = Math.abs(priceNow - build.totalPrice) >= 0.01;
 
@@ -100,7 +94,6 @@ export default function BuildCard({ build, onDelete }) {
   );
 }
 
-// CPU     Ryzen 7 7800X3D    out of stock    JOD 349.00
 function PartRow({ part }) {
   const { label, product } = part;
 
@@ -155,7 +148,6 @@ function PartRow({ part }) {
   );
 }
 
-// Loads the build into the manual builder (as its draft), to change any part
 function OpenInBuilder({ parts }) {
   const router = useRouter();
   return (
@@ -171,7 +163,6 @@ function OpenInBuilder({ parts }) {
   );
 }
 
-// Puts every in-stock part of the build in the cart (one of each).
 function AddBuildToCart({ products }) {
   const { addToCart } = useShop();
   const [state, setState] = useState({ status: "idle", added: 0 });
@@ -185,7 +176,7 @@ function AddBuildToCart({ products }) {
         await addToCart(product._id);
         added += 1;
       } catch {
-        // e.g. the cart already holds all the stock: skip it
+        // skip it if there is not enough stock
       }
     }
     setState({ status: "done", added });
@@ -217,7 +208,6 @@ function AddBuildToCart({ products }) {
   );
 }
 
-// Trash button + "are you sure?" dialog.
 function DeleteBuild({ name, onConfirm }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -260,6 +250,5 @@ function DeleteBuild({ name, onConfirm }) {
   );
 }
 
-// "12 Nov 2026"
 const formatDate = (date) =>
   new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 
-// Finds a document by id, slug or exact name, so the client can send whichever it has.
-// Works for every model with name + slug (Category, Section).
-// Returns null for anything that is not a non-empty string (repeated query params arrive as arrays).
+// finds a section or category by id, slug or name
 export const findBySlugOrId = async (Model, input) => {
   if (typeof input !== "string" || !input.trim()) return null;
 

@@ -28,7 +28,6 @@ const CHOICES = [
   },
 ];
 
-// /builder: choose between picking the parts yourself and getting a recommendation.
 export default function BuilderPage() {
   const [draft] = useState(readDraft);
   const draftParts = Object.values(draft);
@@ -82,9 +81,8 @@ export default function BuilderPage() {
   );
 }
 
-// A picture that plays on top (again on every hover), then the title, text and action
 function ChoiceCard({ choice }) {
-  const [play, setPlay] = useState(0); // a new key remounts the picture, so it plays again
+  const [play, setPlay] = useState(0); // a new key plays the animation again
   const { Visual } = choice;
 
   return (

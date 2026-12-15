@@ -4,11 +4,9 @@ import MonoLabel from "@/components/MonoLabel";
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 
-// Internal number the PC builder ranks parts with; not shown to shoppers.
+// only for the builder
 const HIDDEN_SPECS = ["Performance Score", "Gaming Score"];
 
-// The product's specs in the order its category defines them, with units.
-// Specs the product hasn't filled in are skipped.
 export default function SpecsTable({ product }) {
   const rows = (product.category?.specifications ?? [])
     .filter((spec) => !HIDDEN_SPECS.includes(spec.name))
@@ -28,7 +26,6 @@ export default function SpecsTable({ product }) {
           bgcolor: "background.paper",
           display: "grid",
           gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
-          // rows in two columns on desktop; each row has a line on top
           "& > *": { borderTop: 1, borderColor: "divider", mt: "-1px" },
           overflow: "hidden",
         }}
@@ -55,7 +52,7 @@ export default function SpecsTable({ product }) {
   );
 }
 
-// 16 + "GB" -> "16 GB", ["AM4", "AM5"] -> "AM4, AM5", empty -> ""
+// 16 + "GB" = "16 GB"
 function formatValue(value, unit) {
   if (value === undefined || value === null || value === "") return "";
   const text = Array.isArray(value) ? value.join(", ") : String(value);

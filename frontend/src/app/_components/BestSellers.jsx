@@ -11,7 +11,6 @@ import { BEST_SELLERS } from "./content";
 
 const COUNT = 4;
 
-// The real top sellers from the store. Hidden while loading, on error, or if the store is empty.
 export default function BestSellers() {
   const { data, loading, error } = useApi(() =>
     productService.list({ sort: "best_selling", limit: COUNT }),

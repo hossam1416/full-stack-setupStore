@@ -1,9 +1,4 @@
-// Demo data for `npm run seed` (see seed.js). Not used by the API itself:
-// once seeded it is ordinary data the admin can edit or delete.
-// The store sells in Jordanian dinars (JOD). Prices below are written in USD, so they're easy to
-// check against real listings, and converted to JOD when the product is created.
-// Specs of PC parts follow the builder spec names (utils/builderSpecs.js).
-// Products have no images on purpose: the admin adds real product photos.
+// demo data for the store
 
 export const SECTIONS = [
   {
@@ -34,8 +29,6 @@ export const SECTIONS = [
 
 const YES_NO = ["Yes", "No"];
 
-// Builder categories get their specs added automatically from their builderSlot.
-// Images are files in the frontend's public/ folder ("" = the tile shows an icon).
 export const CATEGORIES = [
   { name: "Processors", section: "PC Parts", builderSlot: "cpu", description: "Desktop CPUs from AMD and Intel.", image: "/images/cpu.jpg" },
   { name: "Graphics Cards", section: "PC Parts", builderSlot: "gpu", description: "GPUs for gaming and creative work.", image: "/images/gpus.jpg" },
@@ -158,11 +151,7 @@ const p = (name, brand, usd, stock, specs, description) => ({
 
 const ALL_SOCKETS = ["AM4", "AM5", "LGA1700", "LGA1851"];
 
-// Performance numbers (approximate, from public benchmarks; the admin can correct them):
-//   CPU "Performance Score" = Cinebench R23 multi-core, "Gaming Score" = gaming speed with
-//   the Ryzen 7 9800X3D = 100, "Max Power" = real full-load draw (AMD PPT / Intel PL2).
-//   GPU "Performance Score" = 3DMark Time Spy graphics scale (RTX 4060 = 10,600),
-//   "Recommended PSU" = what the card maker asks for.
+// scores are from public benchmarks: Cinebench R23 for CPUs, Time Spy for GPUs
 const cpu = (socket, cores, threads, clock, tdp, maxPower, igpu, multi, gaming) => ({
   Socket: socket,
   Cores: cores,
@@ -211,14 +200,12 @@ const ATX_UP = ["ATX", "Micro-ATX", "Mini-ITX"];
 
 export const PRODUCTS = {
   Processors: [
-    // Budget (some with integrated graphics, for office PCs)
     p("Intel Core i3-12100", "Intel", 95, 20, cpu("LGA1700", 4, 8, 4.3, 60, 89, "Yes", 8500, 50), "4-core processor with integrated graphics, enough for office work and browsing."),
     p("AMD Ryzen 5 5600G", "AMD", 115, 18, cpu("AM4", 6, 12, 4.4, 65, 88, "Yes", 11000, 52), "6-core AM4 APU with Radeon graphics built in: a complete office PC without a graphics card."),
     p("AMD Ryzen 5 5600", "AMD", 110, 25, cpu("AM4", 6, 12, 4.4, 65, 76, "No", 11200, 58), "6-core AM4 processor, a great value pick for 1080p gaming."),
     p("Intel Core i5-12400F", "Intel", 120, 20, cpu("LGA1700", 6, 12, 4.4, 65, 117, "No", 12300, 60), "6-core LGA1700 processor, a budget favourite. Needs a graphics card."),
     p("Intel Core i5-12400", "Intel", 135, 15, cpu("LGA1700", 6, 12, 4.4, 65, 117, "Yes", 12300, 60), "The i5-12400 with integrated graphics: works without a graphics card."),
     p("Intel Core i5-13400F", "Intel", 160, 14, cpu("LGA1700", 10, 16, 4.6, 65, 148, "No", 16000, 63), "10-core LGA1700 processor, good for gaming and light work."),
-    // Mainstream
     p("AMD Ryzen 5 8600G", "AMD", 200, 15, cpu("AM5", 6, 12, 5.0, 65, 88, "Yes", 13900, 60), "6-core AM5 APU with strong Radeon 760M integrated graphics."),
     p("AMD Ryzen 5 7600", "AMD", 190, 30, cpu("AM5", 6, 12, 5.1, 65, 88, "Yes", 14800, 68), "6-core AM5 processor with DDR5 support, efficient and fast."),
     p("AMD Ryzen 5 9600X", "AMD", 200, 16, cpu("AM5", 6, 12, 5.4, 65, 88, "Yes", 16500, 73), "6-core Zen 5 processor, one of the best values for gaming."),
@@ -227,7 +214,6 @@ export const PRODUCTS = {
     p("AMD Ryzen 7 9700X", "AMD", 330, 12, cpu("AM5", 8, 16, 5.5, 65, 88, "Yes", 20000, 78), "8-core Zen 5 processor, fast and very efficient."),
     p("Intel Core Ultra 5 245K", "Intel", 230, 12, cpu("LGA1851", 14, 14, 5.2, 125, 159, "Yes", 25000, 70), "14-core Arrow Lake processor on the new LGA1851 platform."),
     p("Intel Core i5-14600K", "Intel", 300, 14, cpu("LGA1700", 14, 20, 5.3, 125, 181, "Yes", 24000, 75), "14-core unlocked processor, strong in both games and work."),
-    // High end
     p("AMD Ryzen 7 7800X3D", "AMD", 450, 12, cpu("AM5", 8, 16, 5.0, 120, 162, "Yes", 18000, 90), "8-core gaming CPU with 3D V-Cache, one of the fastest for games."),
     p("AMD Ryzen 7 9800X3D", "AMD", 480, 10, cpu("AM5", 8, 16, 5.2, 120, 162, "Yes", 23000, 100), "The fastest gaming processor, with second-generation 3D V-Cache."),
     p("Intel Core Ultra 7 265K", "Intel", 290, 10, cpu("LGA1851", 20, 20, 5.5, 125, 250, "Yes", 36000, 76), "20-core LGA1851 processor for heavy work and gaming."),
@@ -238,7 +224,6 @@ export const PRODUCTS = {
     p("AMD Ryzen 9 9950X", "AMD", 600, 6, cpu("AM5", 16, 32, 5.7, 170, 230, "Yes", 42000, 82), "16-core Zen 5 flagship for rendering, compiling and AI work."),
   ],
   "Graphics Cards": [
-    // Entry
     p("MSI GeForce RTX 3050 Ventus 2X 6G OC", "MSI", 170, 12, gpu("NVIDIA", 6, 1492, 70, 189, 3, 5200, 300), "Low-power card for light games and extra monitors, no power cable needed."),
     p("Sapphire Pulse Radeon RX 6600 8GB", "Sapphire", 200, 14, gpu("AMD", 8, 2491, 132, 193, 4, 8200, 500), "The budget 1080p classic: high settings in most games."),
     p("ZOTAC Gaming GeForce RTX 3060 Twin Edge 12GB", "ZOTAC", 280, 15, gpu("NVIDIA", 12, 1777, 170, 224, 4, 8700, 550), "Popular 12 GB card for 1080p gaming and light AI work."),
@@ -248,7 +233,6 @@ export const PRODUCTS = {
     p("XFX Speedster SWFT 210 Radeon RX 7600 XT 16GB", "XFX", 320, 12, gpu("AMD", 16, 2755, 190, 247, 4, 11200, 600), "1080p card with a generous 16 GB of VRAM."),
     p("Intel Arc B580 Limited Edition", "Intel", 250, 12, gpu("Intel", 12, 2670, 190, 272, 4, 11800, 600), "12 GB Battlemage card, the best value for 1080p and light 1440p."),
     p("MSI GeForce RTX 5060 Ventus 2X OC 8G", "MSI", 300, 16, gpu("NVIDIA", 8, 2535, 145, 197, 4, 12800, 550), "RTX 50-series 1080p card with DLSS 4."),
-    // Mainstream
     p("ASUS Dual GeForce RTX 4060 Ti 16GB", "ASUS", 450, 9, gpu("NVIDIA", 16, 2535, 165, 227, 4, 13500, 550), "RTX 4060 Ti with 16 GB of VRAM, good for games and AI hobby work."),
     p("Gigabyte GeForce RTX 5060 Ti AERO OC 16G", "Gigabyte", 450, 10, gpu("NVIDIA", 16, 2647, 180, 281, 4, 15000, 650, "White", "Yes"), "White RTX 5060 Ti with 16 GB, for 1080p ultra and 1440p."),
     p("Sapphire Pulse Radeon RX 9060 XT 16GB", "Sapphire", 370, 12, gpu("AMD", 16, 3290, 160, 240, 4, 15500, 500), "16 GB RDNA 4 card, great value for 1440p."),
@@ -256,7 +240,6 @@ export const PRODUCTS = {
     p("Sapphire Pulse Radeon RX 7800 XT 16GB", "Sapphire", 500, 11, gpu("AMD", 16, 2430, 263, 280, 4, 19800, 700), "Strong 1440p card with 16 GB of VRAM."),
     p("Gigabyte GeForce RTX 4070 SUPER WINDFORCE OC 12G", "Gigabyte", 600, 13, gpu("NVIDIA", 12, 2475, 220, 261, 4, 20500, 650), "Excellent 1440p performance with DLSS 3 and efficient power use."),
     p("Gigabyte GeForce RTX 5070 AERO OC 12G", "Gigabyte", 560, 10, gpu("NVIDIA", 12, 2587, 250, 304, 4, 22500, 650, "White", "Yes"), "White RTX 5070 for high refresh 1440p, with DLSS 4."),
-    // High end
     p("MSI GeForce RTX 4070 Ti SUPER Ventus 3X 16G", "MSI", 800, 8, gpu("NVIDIA", 16, 2610, 285, 308, 4, 24000, 700), "16 GB RTX 4070 Ti SUPER for high refresh 1440p and entry 4K."),
     p("PowerColor Reaper Radeon RX 9070 16GB", "PowerColor", 560, 10, gpu("AMD", 16, 2520, 220, 248, 4, 25000, 650), "Compact RDNA 4 card for 1440p ultra and entry 4K."),
     p("MSI GeForce RTX 5070 Ti Ventus 3X OC 16G", "MSI", 780, 8, gpu("NVIDIA", 16, 2482, 300, 303, 4, 27500, 750), "16 GB RTX 5070 Ti for 1440p ultra and 4K."),
@@ -268,10 +251,8 @@ export const PRODUCTS = {
     p("ASUS TUF Gaming GeForce RTX 5090 32GB", "ASUS", 2400, 2, gpu("NVIDIA", 32, 2580, 575, 348, 4, 48000, 1000, "Black", "Yes"), "The fastest consumer graphics card, with 32 GB for 4K and large AI models."),
   ],
   Motherboards: [
-    // AM4 (DDR4)
     p("MSI B550M PRO-VDH", "MSI", 100, 14, board("AM4", "B550", "DDR4", "Micro-ATX", 2, "No"), "Micro-ATX AM4 board with two M.2 slots."),
     p("ASRock B550 Steel Legend", "ASRock", 140, 9, board("AM4", "B550", "DDR4", "ATX", 2, "No"), "Full ATX AM4 board with PCIe 4.0 and a clean white-grey look."),
-    // AM5 (DDR5)
     p("ASRock A620M-HDV/M.2+", "ASRock", 100, 12, board("AM5", "A620", "DDR5", "Micro-ATX", 1, "No"), "Entry AM5 board, the cheapest way onto DDR5. For 65W processors."),
     p("MSI PRO B650M-A WIFI", "MSI", 150, 12, board("AM5", "B650", "DDR5", "Micro-ATX", 2, "Yes"), "Micro-ATX AM5 board with Wi-Fi 6E and solid power delivery."),
     p("ASUS TUF GAMING B650-PLUS WIFI", "ASUS", 200, 10, board("AM5", "B650", "DDR5", "ATX", 3, "Yes"), "Durable AM5 board with Wi-Fi 6 and three M.2 slots."),
@@ -281,14 +262,12 @@ export const PRODUCTS = {
     p("ASUS ROG STRIX B650E-I GAMING WIFI", "ASUS", 300, 6, board("AM5", "B650E", "DDR5", "Mini-ITX", 2, "Yes"), "Premium Mini-ITX AM5 board for small builds."),
     p("MSI MAG X870 TOMAHAWK WIFI", "MSI", 290, 8, board("AM5", "X870", "DDR5", "ATX", 4, "Yes"), "X870 board with USB4 and Wi-Fi 7, ready for the fastest Ryzen CPUs."),
     p("ASUS ROG STRIX X870E-E GAMING WIFI", "ASUS", 500, 4, board("AM5", "X870E", "DDR5", "ATX", 5, "Yes"), "Flagship AM5 board with five M.2 slots and heavy-duty power delivery."),
-    // LGA1700
     p("MSI PRO H610M-E DDR4", "MSI", 85, 12, board("LGA1700", "H610", "DDR4", "Micro-ATX", 1, "No"), "Basic Intel board for office PCs with 65W processors."),
     p("MSI PRO B760M-A DDR4", "MSI", 110, 12, board("LGA1700", "B760", "DDR4", "Micro-ATX", 2, "No"), "Micro-ATX Intel board that keeps cheaper DDR4 memory."),
     p("MSI PRO B760M-A WIFI", "MSI", 150, 10, board("LGA1700", "B760", "DDR5", "Micro-ATX", 2, "Yes"), "Micro-ATX Intel board with DDR5 and Wi-Fi 6E."),
     p("Gigabyte B760 AORUS ELITE AX DDR4", "Gigabyte", 180, 8, board("LGA1700", "B760", "DDR4", "ATX", 3, "Yes"), "Full ATX Intel board with Wi-Fi that keeps DDR4 memory."),
     p("ASUS ROG STRIX B760-I GAMING WIFI", "ASUS", 210, 6, board("LGA1700", "B760", "DDR5", "Mini-ITX", 2, "Yes"), "Mini-ITX Intel board for small DDR5 builds."),
     p("ASUS TUF GAMING Z790-PLUS WIFI", "ASUS", 250, 8, board("LGA1700", "Z790", "DDR5", "ATX", 4, "Yes"), "Z790 board for unlocked Intel CPUs, with Wi-Fi and four M.2 slots."),
-    // LGA1851
     p("MSI PRO B860M-A WIFI", "MSI", 170, 10, board("LGA1851", "B860", "DDR5", "Micro-ATX", 3, "Yes"), "Micro-ATX board for Intel Core Ultra 200 processors."),
     p("Gigabyte B860I AORUS PRO ICE", "Gigabyte", 230, 6, board("LGA1851", "B860", "DDR5", "Mini-ITX", 2, "Yes"), "White Mini-ITX board for small Core Ultra builds."),
     p("ASUS TUF GAMING Z890-PLUS WIFI", "ASUS", 300, 8, board("LGA1851", "Z890", "DDR5", "ATX", 4, "Yes"), "Z890 board for unlocked Core Ultra processors, with Wi-Fi 7."),
@@ -406,14 +385,13 @@ export const PRODUCTS = {
   ],
 };
 
-// Passwords are only for local demos; change them on a real deployment.
+// for the demo only, change them on a real server
 export const USERS = [
   { username: "admin", email: "admin@setupstore.dev", password: "Admin12345", role: "admin" },
   { username: "demo", email: "demo@setupstore.dev", password: "Demo12345", role: "customer" },
 ];
 
-// Sample orders for the demo customer, so "best sellers" and the admin stats have data.
-// items: [product name, quantity]. daysAgo: when the order was placed.
+// items: [product name, quantity]
 export const ORDERS = [
   { daysAgo: 28, status: "delivered", items: [["AMD Ryzen 7 7800X3D", 1], ["Gigabyte B650 AORUS ELITE AX", 1], ["G.Skill Trident Z5 RGB 32GB (2x16GB) DDR5-6000", 1]] },
   { daysAgo: 24, status: "delivered", items: [["Gigabyte GeForce RTX 4070 SUPER WINDFORCE OC 12G", 1], ["Corsair RM750e", 1]] },

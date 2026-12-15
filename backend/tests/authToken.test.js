@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isTokenOutdated } from "../utils/authToken.js";
 
-// Token times (iat) are whole seconds; passwordChangedAt is a Date
 const at = (seconds) => new Date(seconds * 1000);
 
 test("token: never changed password -> every token is fine", () => {
@@ -18,6 +17,5 @@ test("token: made after the password change -> fine", () => {
 });
 
 test("token: the new token given in the same second as the change -> fine", () => {
-  // changed at 2000.4 s, new token signed at 2000.9 s -> iat 2000
   assert.equal(isTokenOutdated(2000, new Date(2000400)), false);
 });

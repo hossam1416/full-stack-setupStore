@@ -1,6 +1,5 @@
 import nodemailer from "nodemailer";
 
-// Gmail account + app password from .env (used for the reset password email)
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {

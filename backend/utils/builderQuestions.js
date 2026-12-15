@@ -1,17 +1,5 @@
-// Questions of the "recommend me a PC" wizard, in the order they are asked.
-// The frontend renders them as they come from GET /api/builder/questions.
-//
-// type:    "single" (one option) | "multi" (several options) | "number"
-//          | "parts" (options are builder slots; the answer maps each chosen slot
-//            to a product id from the store: { gpu: "<id>", case: "<id>" })
-// showIf:  { questionId: value | [values] }  -> the question is shown only when
-//          EVERY listed question has one of those values (for "multi" answers,
-//          any selected value counts). No showIf = always shown.
-// group:   "extra" = optional preferences, shown on a last skippable screen.
-//          No group = a main question.
-// help:    one line under the question: what the answer changes in the build.
-// "unsure" options let the user skip what they don't know: the engine then uses a middle value.
-// What each answer changes in the recommendation lives in the profile step, not here.
+// showIf: show the question only if an older answer matches
+// group "extra": optional questions, shown on the last screen
 
 const UNSURE = { value: "unsure", label: "Not sure" };
 const YES_NO = [
@@ -20,7 +8,7 @@ const YES_NO = [
 ];
 
 export const BUILDER_QUESTIONS = [
-  // ---------- 1. Main usage: decides the path ----------
+  // main usage
   {
     id: "usage",
     help: "Decides which parts matter most and the questions that follow.",
@@ -35,7 +23,7 @@ export const BUILDER_QUESTIONS = [
     ],
   },
 
-  // ---------- Gaming path ----------
+  // gaming
   {
     id: "games",
     help: "Esports games run on much less than new AAA games.",
@@ -119,7 +107,7 @@ export const BUILDER_QUESTIONS = [
     options: YES_NO,
   },
 
-  // ---------- Content creation path ----------
+  // content creation
   {
     id: "creative_type",
     help: "Video and 3D lean on different parts.",
@@ -192,7 +180,7 @@ export const BUILDER_QUESTIONS = [
     ],
   },
 
-  // ---------- Programming & work path ----------
+  // programming and work
   {
     id: "work_type",
     help: "Office work needs no graphics card; compiling and VMs need cores and RAM.",
@@ -245,7 +233,7 @@ export const BUILDER_QUESTIONS = [
     ],
   },
 
-  // ---------- AI & data science path ----------
+  // AI and data science
   {
     id: "ai_task",
     help: "Running and training models depend on the graphics card and its memory.",
@@ -283,7 +271,7 @@ export const BUILDER_QUESTIONS = [
     ],
   },
 
-  // ---------- Gaming on the side (non-gaming paths) ----------
+  // gaming on the side
   {
     id: "side_gaming",
     help: "Adds a graphics card strong enough for those games.",
@@ -297,7 +285,7 @@ export const BUILDER_QUESTIONS = [
     ],
   },
 
-  // ---------- Common questions ----------
+  // common questions
   {
     id: "budget",
     help: "The best build stays within it; we may show one a bit above if it is clearly better.",
@@ -352,9 +340,6 @@ export const BUILDER_QUESTIONS = [
     ],
   },
   {
-    // Answer: { slot: productId }, e.g. { gpu: "<id>" }. The user picks the exact part
-    // from the store, so the engine can check it like any other part.
-    // A part that is not in the store is simply not sent: the engine picks one.
     id: "owned_parts",
     help: "Pick them from the store: we build around them and don't charge for them.",
     text: "Do you already have any of these parts?",

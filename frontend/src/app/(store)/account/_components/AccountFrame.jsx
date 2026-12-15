@@ -13,8 +13,6 @@ const PAGES = [
   { label: "Saved builds", href: "/account/builds" },
 ];
 
-// Shared by every /account page: the user's name on top, the page list on the left
-// (a row of tabs on phones), the page itself on the right.
 export default function AccountFrame({ children }) {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
@@ -34,14 +32,10 @@ export default function AccountFrame({ children }) {
   );
 }
 
-// / ACCOUNT
-// hossam
-// hossam@mail.com · member since Mar 2026
-// (logging out is in the header's account menu)
 function AccountHeader() {
   const { user } = useAuth();
 
-  // createdAt only comes with GET /users/me (a page reload), not with the login answer
+  // createdAt doesn't come with the login response
   const since =
     user?.createdAt &&
     new Date(user.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" });
@@ -63,8 +57,6 @@ function AccountHeader() {
   );
 }
 
-// Profile / Orders / Saved builds. The current page gets a blue rule
-// (on the left on desktop, underneath on phones).
 function AccountNav() {
   const pathname = usePathname();
 
@@ -94,7 +86,6 @@ function AccountNav() {
               flexShrink: 0,
               px: 2,
               py: 1.25,
-              // sits on top of the nav's own hairline
               mb: { xs: "-1px", md: 0 },
               ml: { xs: 0, md: "-1px" },
               borderBottom: { xs: 2, md: 0 },

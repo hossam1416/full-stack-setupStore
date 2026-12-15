@@ -32,7 +32,6 @@ test("missing scores are estimated from the specs", () => {
 });
 
 test("estimates are calibrated to the admin numbers", () => {
-  // Same specs, one with a real benchmark: the estimate lands on the same scale
   const specs = { Cores: 8, Threads: 16, "Boost Clock": 5 };
   const scores = scoreProducts(
     [

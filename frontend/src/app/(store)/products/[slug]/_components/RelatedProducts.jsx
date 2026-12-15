@@ -10,7 +10,6 @@ import ProductCard from "@/components/ProductCard";
 
 const COUNT = 4;
 
-// Other products from the same category (best sellers first). Hidden if there are none.
 export default function RelatedProducts({ product }) {
   const category = product.category;
   const { data } = useApi(

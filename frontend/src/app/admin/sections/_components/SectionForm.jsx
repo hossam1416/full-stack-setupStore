@@ -16,8 +16,6 @@ import ImageUpload from "../../_components/ImageUpload";
 
 const EMPTY = { name: "", description: "", image: "", order: 0 };
 
-// Add / edit a section in a dialog. `section` = the one to edit, or null to add a new one.
-// The parent mounts it only while open, so the fields start fresh every time.
 export default function SectionForm({ section, onSaved, onClose }) {
   const [values, setValues] = useState(
     section
@@ -78,7 +76,6 @@ export default function SectionForm({ section, onSaved, onClose }) {
           <Button onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          {/* can't save while the photo is still uploading: it would be missing */}
           <Button type="submit" variant="contained" loading={saving} disabled={uploading}>
             {section ? "Save" : "Add section"}
           </Button>

@@ -1,14 +1,12 @@
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Returns a trimmed, lowercased email, or "" when the input is not a string.
-// Rejecting non-strings also blocks NoSQL operator injection like { "$ne": null }.
+// only strings, so nobody can send { "$ne": null } as an email
 export const normalizeEmail = (email) =>
   typeof email === "string" ? email.trim().toLowerCase() : "";
 
 export const isValidEmail = (email) => EMAIL_RE.test(email);
 
-// Returns an error message, or null when the password is acceptable.
-// bcrypt ignores everything after 72 bytes, hence the upper limit.
+// bcrypt reads only the first 72 bytes
 export const getPasswordError = (password) => {
   if (typeof password !== "string") return "Password is required";
   if (password.length < 8) return "Password must be at least 8 characters";

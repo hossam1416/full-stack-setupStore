@@ -9,7 +9,6 @@ import { HAIRLINE, tint } from "@/theme/patterns";
 import LandingSection from "./LandingSection";
 import { BUILDER, COMPATIBILITY_CHECKS, RECOMMENDATION_TIERS } from "./content";
 
-// The two PC builder modes as halves of one framed panel (stacked on phones).
 export default function Builder() {
   return (
     <LandingSection>
@@ -39,7 +38,6 @@ export default function Builder() {
 
 const PREVIEWS = { checks: ChecksPreview, tiers: TiersPreview };
 
-// One mode: code, title, text and a small mock of what the user will see.
 function ModePanel({ code, title, text, preview }) {
   const Preview = PREVIEWS[preview];
 
@@ -59,8 +57,6 @@ function ModePanel({ code, title, text, preview }) {
   );
 }
 
-// Mode A preview: the compatibility list, each line gets its check mark in turn
-// when the panel scrolls into view.
 function ChecksPreview() {
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1 }}>
@@ -92,7 +88,6 @@ function ChecksPreview() {
   );
 }
 
-// Mode B preview: the three recommended builds, the middle one highlighted.
 function TiersPreview() {
   return (
     <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 1 }}>

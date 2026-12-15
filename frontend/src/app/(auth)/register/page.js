@@ -18,7 +18,6 @@ export default function RegisterPage() {
       title="Create your account"
       subtitle="It takes less than a minute."
       submitLabel="Create account"
-      // The backend logs the new user in right away, so the layout sends them to the dashboard.
       onSubmit={() => register(form.username, form.email, form.password)}
       footer={
         <>

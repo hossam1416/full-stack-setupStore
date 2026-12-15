@@ -1,9 +1,7 @@
-// Product validation with messages that say exactly what is wrong.
-// Every function returns an error message, or null when the input is valid.
+// these functions return an error message, or null if everything is ok
 
 const isEmpty = (value) => value === undefined || value === null || value === "";
 
-// Checks product specs against the specifications its category defines
 export const getSpecsError = (specs, specifications) => {
   if (!specs || typeof specs !== "object" || Array.isArray(specs)) {
     return "Specs must be an object";
@@ -18,7 +16,7 @@ export const getSpecsError = (specs, specifications) => {
       return `Unknown specification "${name}" for this category`;
     }
 
-    // Empty values are allowed: a spec can stay unfilled
+    // a spec can be empty
     if (isEmpty(value)) continue;
 
     if (spec.type === "number" && !Number.isFinite(value)) {
@@ -44,8 +42,7 @@ export const getSpecsError = (specs, specifications) => {
   return null;
 };
 
-// Checks the basic product fields.
-// partial = true for updates: missing fields are fine, present ones must be valid.
+// partial is for updates, missing fields are ok
 export const getProductFieldsError = (body, { partial = false } = {}) => {
   const { name, description, price, stock, brand, images } = body;
   const has = (value) => value !== undefined;

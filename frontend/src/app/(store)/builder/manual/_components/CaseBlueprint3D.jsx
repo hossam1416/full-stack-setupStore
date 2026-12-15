@@ -10,7 +10,7 @@ import {
   Lightformer,
   OrbitControls,
 } from "@react-three/drei";
-import { CatmullRomCurve3, Vector3 } from "three";
+import { CatmullRomCurve3, DoubleSide, Vector3 } from "three";
 import { useReducedMotion } from "framer-motion";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
@@ -18,26 +18,15 @@ import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";
 import theme from "@/theme/theme";
 
-// The build in 3D: real-looking parts (metal, PCB, glass, aluminum fins) on a blue blueprint
-// grid. The same props as CaseBlueprint (2D), so the page doesn't care which one is shown.
-// Loaded only when the user picks 3D (next/dynamic in BuildPanel).
-//   drag with the mouse   -> turn the case around (no zoom: the wheel scrolls the page)
-//   a new part            -> comes down and slides into its place (CPU into the socket...)
-//   a part in conflict    -> shakes and turns red (the drawing is blue, so red stands out)
-//   "take apart" button   -> every part moves away from its place, then back
-//   power "on"            -> boot sequence like a real PC: PSU, board, CPU and its cooler,
-//                            memory, storage, case fans, graphics card fans, then the airflow
-//
-// Units are centimeters. The case stands on the grid: x = side to side (the glass side is +x),
-// y = height, z = rear (-) to front (+). The motherboard is on the far side (x = -9) and the
-// parts stick out of it towards the glass.
+// sizes are in cm
+// x: the glass is on the + side (Scene flips it), y: height, z: front is + and back is -
 
 const CASE = { width: 21, height: 46, depth: 45 };
 const BOARD_X = -9;
 const BOARD_TOP = 44;
 const BOARD_REAR = -20.5;
 
-// Motherboard size per form factor: [height, width] in cm
+// [height, width]
 const BOARD_SIZE = {
   "E-ATX": [30.5, 33],
   ATX: [30.5, 24.4],
@@ -45,20 +34,20 @@ const BOARD_SIZE = {
   "Mini-ITX": [17, 17],
 };
 
-// Boot sequence, like a real PC: when each part powers up, in seconds after the power button
+// seconds after the power button
 const BOOT_DELAY = {
   psu: 0,
   motherboard: 0.4,
   cpu: 0.8,
-  cooler: 1.0, // the CPU fan starts with the CPU
+  cooler: 1.0,
   ram: 1.4,
   storage: 1.7,
-  case: 2.1, // then the case fans
-  gpu: 2.6, // the graphics card fans last
+  case: 2.1,
+  gpu: 2.6,
 };
 const AIRFLOW_DELAY = 3;
 
-// Where each part moves when the build is taken apart: away from its place, in its own direction
+// where each part moves when we take the build apart
 const EXPLODE = {
   case: [0, 0, 0],
   psu: [0, 0, -16],
@@ -70,13 +59,11 @@ const EXPLODE = {
   gpu: [17, -7, 0],
 };
 
-const CAMERA = { position: [86, 33, 40], target: [0, 22, 0] };
+const CAMERA = { position: [-86, 33, 40], target: [0, 22, 0] };
 
-// The blueprint blue of the 3D drawing (errors stay the theme's red)
 const BLUE = { light: "#2563eb", dark: "#60a5fa" };
 
-// Real-looking materials. `opacity` makes a material see-through (the glass panel).
-// Metal needs something to reflect (the <Environment> in the canvas), otherwise it looks black.
+// metal needs something to reflect, or it looks black
 const MATERIALS = {
   chassis: { color: "#3a4049", metalness: 0.5, roughness: 0.45 },
   pcb: { color: "#2a313b", metalness: 0.15, roughness: 0.7 },
@@ -90,32 +77,30 @@ const MATERIALS = {
   glass: { color: "#d6e6ff", metalness: 0.1, roughness: 0.05, opacity: 0.08 },
 };
 
-// The back of the case (z), and just outside it where the ports and brackets show
 const REAR = -CASE.depth / 2;
 const OUTSIDE = REAR - 0.25;
 
-// The modular sockets on the PSU's front face [x, y], where each cable plugs in
+// [x, y] of the PSU sockets
 const PSU_FACE = -4.1;
 const PSU_SOCKETS = {
-  board: [-5.2, 6.2], // 24-pin
-  cpu: [-5.2, 3.6], // 8-pin
+  board: [-5.2, 6.2],
+  cpu: [-5.2, 3.6],
   gpu: [-1, 6.2],
   gpu2: [-1, 3.6],
   sata: [3.2, 6.2],
   sata2: [3.2, 3.6],
 };
 
-// The case is drawn in its own color (the "Color" spec)
 const CASE_COLORS = { White: "#e9ebee", Grey: "#8b929c", Black: "#3a4049" };
 
 const spec = (product, name) => product?.specs?.[name];
 const mm = (product, name, fallback) => (Number(spec(product, name)) || fallback) / 10;
 const add = (a, b) => a.map((v, i) => v + b[i]);
 
-// Where the parts sit on the board, from its size
+// position of the parts on the board
 function boardLayout(board) {
   const [height, width] = BOARD_SIZE[spec(board, "Form Factor")] ?? BOARD_SIZE.ATX;
-  const small = width < 20; // Mini-ITX: 2 memory slots, everything closer together
+  const small = width < 20; // mini-ITX
   const socket = [BOARD_X + 0.3, BOARD_TOP - 8, BOARD_REAR + (small ? 6.3 : 9)];
   const firstDimm = socket[2] + (small ? 4.8 : 6.5);
   return {
@@ -123,22 +108,19 @@ function boardLayout(board) {
     width,
     center: [BOARD_X, BOARD_TOP - height / 2, BOARD_REAR + width / 2],
     socket,
-    pcieY: BOARD_TOP - Math.min(18, height - 2), // the first PCIe x16 slot
+    pcieY: BOARD_TOP - Math.min(18, height - 2),
     dimms: small ? 2 : 4,
     dimmZ: (i) => firstDimm + i * 0.75,
   };
 }
 
-// The graphics card's size, from its specs (cm). Real cards differ in three ways:
-//   length    from "Length"                                     (19 cm budget ... 34 cm flagship)
-//   tall      how far it sticks out of the board, longer cards are taller
-//   thick     how many slots it takes, from its power draw: 2, 2.5 or 3 slots
+// GPU size from its length and power
 function gpuShape(product, layout) {
   const length = mm(product, "Length", 300);
   const power = Number(spec(product, "Power Consumption")) || 200;
   const tall = length < 22 ? 10.5 : length < 28 ? 11.8 : 13.5;
   const thick = power >= 300 ? 6 : power >= 200 ? 5 : 4;
-  const top = layout.pcieY + 0.6; // the backplate, just above the slot
+  const top = layout.pcieY + 0.6;
   const fans = length < 24 ? 2 : 3;
   return {
     length,
@@ -155,7 +137,7 @@ function gpuShape(product, layout) {
   };
 }
 
-// The middle of each part (where its status light goes)
+// center of each part, for its light
 function centerOf(slot, parts, layout) {
   const { socket, pcieY, center } = layout;
   const gpu = gpuShape(parts.gpu, layout);
@@ -171,7 +153,7 @@ function centerOf(slot, parts, layout) {
   return points[slot];
 }
 
-// The colors for the current light / dark mode (WebGL can't read CSS variables)
+// WebGL can't read CSS variables
 function useColors() {
   const { mode, systemMode } = useColorScheme();
   const scheme = (mode === "system" ? systemMode : mode) ?? "light";
@@ -190,7 +172,7 @@ export default function CaseBlueprint3D({ parts, power = "off", draggingSlot, co
   const [exploded, setExploded] = useState(false);
   const layout = boardLayout(parts.motherboard);
 
-  // When the boot started (performance.now()), or null when the PC is off
+  // time when the PC started, null = off
   const bootStartRef = useRef(null);
   useEffect(() => {
     bootStartRef.current = power === "on" ? performance.now() : null;
@@ -213,11 +195,10 @@ export default function CaseBlueprint3D({ parts, power = "off", draggingSlot, co
         dpr={[1, 2]}
         fallback={<NoWebGl />}
       >
-        {/* soft light all around, a key light through the glass (it casts the shadows inside
-            the case: the graphics card on the shroud, the cooler on the board...), a fill light */}
+        {/* lights */}
         <hemisphereLight args={["#ffffff", "#8a93a3", 1.1]} />
         <directionalLight
-          position={[60, 40, 22]}
+          position={[-60, 40, 22]}
           intensity={2}
           castShadow
           shadow-mapSize={[2048, 2048]}
@@ -229,8 +210,8 @@ export default function CaseBlueprint3D({ parts, power = "off", draggingSlot, co
           shadow-camera-near={10}
           shadow-camera-far={160}
         />
-        <directionalLight position={[-40, 25, -35]} intensity={0.6} />
-        {/* what the metal reflects: a few soft light panels (made here, nothing downloaded) */}
+        <directionalLight position={[40, 25, -35]} intensity={0.6} />
+        {/* reflections for the metal */}
         <Environment resolution={128}>
           <Lightformer
             intensity={2}
@@ -240,15 +221,15 @@ export default function CaseBlueprint3D({ parts, power = "off", draggingSlot, co
           />
           <Lightformer
             intensity={1.5}
-            position={[40, 10, 0]}
-            rotation-y={-Math.PI / 2}
+            position={[-40, 10, 0]}
+            rotation-y={Math.PI / 2}
             scale={[40, 30, 1]}
           />
           <Lightformer intensity={1} position={[0, 10, 40]} scale={[40, 20, 1]} />
           <Lightformer
             intensity={0.6}
-            position={[-40, 10, 0]}
-            rotation-y={Math.PI / 2}
+            position={[40, 10, 0]}
+            rotation-y={-Math.PI / 2}
             scale={[40, 30, 1]}
           />
         </Environment>
@@ -297,7 +278,6 @@ function NoWebGl() {
   );
 }
 
-// The small buttons in the corner of the drawing
 function Controls({ exploded, onExplode }) {
   const buttons = [
     {
@@ -337,11 +317,8 @@ function Controls({ exploded, onExplode }) {
   );
 }
 
-// Has the part powered up yet? (boot started and its turn has come)
 const poweredUp = (bootStartRef, delay) =>
   bootStartRef.current !== null && performance.now() - bootStartRef.current >= delay * 1000;
-
-// ---- The scene: one Part per slot, in assembly order ----
 
 function Scene({
   parts,
@@ -356,7 +333,6 @@ function Scene({
 }) {
   const on = power === "on";
 
-  // Everything a part needs to draw itself
   const part = (slot) => ({
     slot,
     product: parts[slot],
@@ -364,14 +340,14 @@ function Scene({
     colors,
     still,
     exploded,
-    // fans spin once the part's turn in the boot sequence has come
     boot: on && !still ? { startRef: bootStartRef, delay: BOOT_DELAY[slot] } : null,
     conflict: conflicts.includes(slot),
     target: draggingSlot === slot,
   });
 
   return (
-    <group>
+    // flip x, because the glass of a real case is on the left when you look at the front
+    <group scale={[-1, 1, 1]}>
       <CasePart {...part("case")} parts={parts} failed={power === "failed"} on={on} />
       <PsuPart {...part("psu")} />
       <BoardPart {...part("motherboard")} />
@@ -381,13 +357,12 @@ function Scene({
       <StoragePart {...part("storage")} />
       <GpuPart {...part("gpu")} />
 
-      {/* one light per part: grey when off, green once it has powered up, red in conflict */}
+      {/* green = on, red = problem */}
       {Object.keys(BOOT_DELAY)
         .filter((slot) => slot !== "case" && parts[slot])
         .map((slot) => (
           <StatusLed
             key={slot}
-            // follows its part when the build is taken apart
             position={add(centerOf(slot, parts, layout), exploded ? EXPLODE[slot] : [0, 0, 0])}
             bootStartRef={on ? bootStartRef : null}
             delay={BOOT_DELAY[slot]}
@@ -396,7 +371,7 @@ function Scene({
           />
         ))}
 
-      {/* power cables from the PSU, hidden while the build is taken apart */}
+      {/* cables are hidden when the build is apart */}
       {parts.psu && !exploded && <Cables parts={parts} layout={layout} />}
 
       {on && parts.case && !still && <Airflow color={colors.accent} bootStartRef={bootStartRef} />}
@@ -404,16 +379,12 @@ function Scene({
   );
 }
 
-// The PSU's cables, each only when both ends are there: the 24-pin to the board's front edge,
-// the 8-pin over the board's top edge (it runs down behind the board), and the graphics
-// card's power cables down in front of the card. Under the PSU shroud they all turn back
-// and plug into their sockets on the PSU's front face.
+// a cable is shown only if its two parts are chosen
 function Cables({ parts, layout }) {
   const x = BOARD_X;
   const { socket, width } = layout;
   const front = BOARD_REAR + width;
   const routes = [];
-  // the last bend under the shroud, then straight into the socket
   const intoPsu = (name) => {
     const [sx, sy] = PSU_SOCKETS[name];
     return [
@@ -444,7 +415,6 @@ function Cables({ parts, layout }) {
   if (parts.gpu) {
     const g = gpuShape(parts.gpu, layout);
     const side = g.x + g.tall / 2 - 0.8;
-    // one cable per power plug on the card (two on power-hungry cards)
     const plugs = g.power >= 250 ? ["gpu", "gpu2"] : ["gpu"];
     plugs.forEach((name, i) => {
       const plug = g.front - 5 - i * 2.4;
@@ -463,7 +433,6 @@ function Cables({ parts, layout }) {
   return routes.map((points, i) => <Cable key={i} points={points} />);
 }
 
-// A sleeved cable bundle along a smooth curve through `points`
 function Cable({ points }) {
   const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
   return (
@@ -474,10 +443,7 @@ function Cable({ points }) {
   );
 }
 
-// A part slot: the empty outline when nothing is chosen (lit up while a card of this slot
-// is dragged), else the part, arriving from `from`, moving away when the build is taken apart,
-// and shaking (red) while in conflict.
-// `children(look)` draws the part; look = { error, accent, errorColor } for the materials.
+// empty slot, or the part with its animation
 function Part({ slot, product, target, conflict, colors, still, exploded, from, ghost, children }) {
   if (!product) {
     return <group>{ghost(target ? colors.accent : colors.line, target)}</group>;
@@ -495,11 +461,6 @@ function Part({ slot, product, target, conflict, colors, still, exploded, from, 
   );
 }
 
-// ---- Building blocks ----
-
-// A solid box in a real material (see MATERIALS). In conflict it glows red.
-// `edges` adds thin blue outlines, the blueprint touch. `color` replaces the material's color.
-// `noShadow`: lets the light through (the case's top panel would darken everything inside).
 function Solid({
   size,
   position,
@@ -530,24 +491,22 @@ function Solid({
         emissive={red ? look.errorColor : "#000000"}
         emissiveIntensity={red ? 0.35 : 0}
       />
-      {edges && <Edges color={red ? look.errorColor : look.accent} />}
+      {edges && <Edges color={red ? look.errorColor : look.accent} side={DoubleSide} />}
     </mesh>
   );
 }
 
-// The outline of an empty slot: blueprint edges with a faint fill (stronger while a card
-// of this slot is dragged over the drawing)
 function Outline({ size, position, color, lit }) {
   return (
     <mesh position={position}>
       <boxGeometry args={size} />
       <meshBasicMaterial color={color} transparent opacity={lit ? 0.15 : 0.03} depthWrite={false} />
-      <Edges color={color} />
+      {/* DoubleSide, or the lines disappear when the scene is flipped */}
+      <Edges color={color} side={DoubleSide} />
     </mesh>
   );
 }
 
-// A round thing (pump, heat pipe, hub). Cylinders stand on y by default; `axis` turns them.
 const AXIS_ROTATION = { x: [0, 0, Math.PI / 2], y: [0, 0, 0], z: [Math.PI / 2, 0, 0] };
 
 function Round({ radius, length, position, axis = "y", kind = "metal", color, look }) {
@@ -567,9 +526,7 @@ function Round({ radius, length, position, axis = "y", kind = "metal", color, lo
   );
 }
 
-// A case fan: square frame, round shroud, 7 angled blades and a lit hub.
-// `axis`: the direction the air goes through it. It spins up once its part has powered up
-// (boot = { startRef, delay }, null = off) and spins down smoothly when it stops.
+// boot: when the fan starts, null = off
 const FAN_FACING = { x: [0, Math.PI / 2, 0], y: [Math.PI / 2, 0, 0], z: [0, 0, 0] };
 
 function Fan({ position, size = 12, axis = "z", color, look, boot }) {
@@ -589,7 +546,6 @@ function Fan({ position, size = 12, axis = "z", color, look, boot }) {
 
   return (
     <group position={position} rotation={FAN_FACING[axis]}>
-      {/* square frame (in the case's color when it's a case fan) */}
       {[
         [
           [size, bar, depth],
@@ -610,13 +566,11 @@ function Fan({ position, size = 12, axis = "z", color, look, boot }) {
       ].map(([box, at], i) => (
         <Solid key={i} size={box} position={at} kind="plastic" color={color} look={look} />
       ))}
-      {/* round shroud around the blades */}
       <mesh>
         <torusGeometry args={[size * 0.45, size * 0.025, 8, 40]} />
         <meshStandardMaterial color="#20242a" metalness={0.3} roughness={0.6} />
       </mesh>
       <group ref={rotor}>
-        {/* hub with a lit ring (blue, red in conflict) */}
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[size * 0.16, size * 0.16, depth * 0.8, 24]} />
           <meshStandardMaterial color="#22262c" metalness={0.4} roughness={0.5} />
@@ -625,7 +579,6 @@ function Fan({ position, size = 12, axis = "z", color, look, boot }) {
           <torusGeometry args={[size * 0.11, size * 0.015, 8, 24]} />
           <meshBasicMaterial color={red ? look.errorColor : look.accent} />
         </mesh>
-        {/* angled blades */}
         {Array.from({ length: 7 }, (_, i) => {
           const angle = (i / 7) * Math.PI * 2;
           return (
@@ -648,7 +601,6 @@ function Fan({ position, size = 12, axis = "z", color, look, boot }) {
   );
 }
 
-// A small light on a part, in front of it towards the glass
 function StatusLed({ position, bootStartRef, delay, conflict, colors }) {
   const mesh = useRef();
   useFrame(() => {
@@ -668,15 +620,13 @@ function StatusLed({ position, bootStartRef, delay, conflict, colors }) {
   );
 }
 
-// Moves its children from `from` (an offset) to their place, easing in, when it appears.
-// A new product remounts it (key), so a changed part comes in again.
 function Arrive({ from, still, children }) {
   const group = useRef();
   const zero = useMemo(() => new Vector3(), []);
 
   useLayoutEffect(() => {
     if (!still) group.current.position.set(...from);
-    // only when it appears: `from` is a new array on every render
+    // run only the first time
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [still]);
 
@@ -687,7 +637,6 @@ function Arrive({ from, still, children }) {
   return <group ref={group}>{children}</group>;
 }
 
-// Moves its children to `offset` while `active` (taken apart), back to 0 otherwise
 function Explode({ offset, active, still, children }) {
   const group = useRef();
   const goal = useMemo(() => new Vector3(), []);
@@ -699,7 +648,6 @@ function Explode({ offset, active, still, children }) {
   return <group ref={group}>{children}</group>;
 }
 
-// Shakes its children side to side while `active`
 function Shake({ active, children }) {
   const group = useRef();
   useFrame(({ clock }) => {
@@ -711,8 +659,7 @@ function Shake({ active, children }) {
   return <group ref={group}>{children}</group>;
 }
 
-// Air going in through the front fans and out at the back: short blue lines moving front to
-// back, starting once every part has powered up
+// lines that show the air from front to back
 const STREAKS = Array.from({ length: 18 }, (_, i) => ({
   y: 13 + (i % 6) * 5.2,
   x: -5 + ((i * 7) % 5) * 2.6,
@@ -727,7 +674,7 @@ function Airflow({ color, bootStartRef }) {
     STREAKS.forEach((streak, i) => {
       const mesh = lines.current[i];
       if (!mesh) return;
-      const progress = (t * 0.45 + streak.offset) % 1; // 0 = front, 1 = back
+      const progress = (t * 0.45 + streak.offset) % 1;
       mesh.position.z = 20 - progress * 40;
       mesh.material.opacity = flowing ? Math.sin(progress * Math.PI) * 0.7 : 0;
     });
@@ -741,12 +688,7 @@ function Airflow({ color, bootStartRef }) {
   ));
 }
 
-// ---- Ports at the back ----
-
-// One port's face, on the back of the case (facing -z). x is across, y is up.
-//   usb2 / usb3   metal shell, black or blue tongue       usbc   small metal oval
-//   hdmi / dp     metal shells                            lan    square with two LEDs
-//   audio-<color> round jack                              antenna gold screw (WiFi)
+// x is across, y is up
 const AUDIO = { blue: "#3b82f6", green: "#22c55e", pink: "#ec4899", orange: "#f97316" };
 
 function IoPort({ type, position, look }) {
@@ -839,8 +781,7 @@ function IoPort({ type, position, look }) {
   );
 }
 
-// The board's rear I/O panel: a metal plate with the ports, top to bottom like a real board.
-// Each row: [distance from the top, [type, distance from the board]...]
+// [distance from the top, ...ports]
 const IO_ROWS = [
   [
     1.2,
@@ -918,7 +859,6 @@ function BoardIo({ wifi, look }) {
     : IO_ROWS;
   return (
     <group>
-      {/* the connectors' bodies, from the board's edge to the back of the case */}
       <Solid
         size={[3.8, 13, BOARD_REAR - OUTSIDE]}
         position={[BOARD_X + 2.6, top - 6.8, (BOARD_REAR + OUTSIDE) / 2]}
@@ -945,18 +885,14 @@ function BoardIo({ wifi, look }) {
   );
 }
 
-// ---- The parts ----
-// `children(look)` draws the chosen part; `ghost(color, lit)` the empty outline.
-
 function CasePart({ parts, failed, on, ...props }) {
   const { colors, boot, product, layout } = props;
   const { width: w, height: h, depth: d } = CASE;
-  const t = 0.3; // panel thickness
+  const t = 0.3;
   const paint = CASE_COLORS[spec(product, "Color")] ?? CASE_COLORS.Black;
   const white = paint === CASE_COLORS.White;
 
-  // 7 expansion slot covers from the first PCIe slot down; the graphics card's own bracket
-  // takes the place of the ones it covers
+  // slot covers, without the ones behind the GPU
   const gpu = parts.gpu && gpuShape(parts.gpu, layout);
   const covers = Array.from({ length: 7 }, (_, i) => layout.pcieY - 0.3 - i * 2.03).filter(
     (y) => !gpu || y > gpu.top + 0.8 || y < gpu.top - gpu.thick - 0.8,
@@ -971,11 +907,10 @@ function CasePart({ parts, failed, on, ...props }) {
       )}
     >
       {(look) => {
-        // a case that failed to start shows red like a part in conflict
         const caseLook = failed ? { ...look, error: true } : look;
         return (
           <group>
-            {/* steel panels: back side (behind the board), top, bottom, rear; glass on +x */}
+            {/* case panels */}
             <Solid
               size={[t, h, d]}
               position={[-w / 2, h / 2, 0]}
@@ -983,7 +918,6 @@ function CasePart({ parts, failed, on, ...props }) {
               color={paint}
               look={caseLook}
             />
-            {/* the inner wall behind the board: a bit lighter, so a black board stands out */}
             <Solid
               size={[0.05, h - 12, d - 2]}
               position={[-w / 2 + t, h / 2 + 5, 0]}
@@ -1008,7 +942,6 @@ function CasePart({ parts, failed, on, ...props }) {
               look={caseLook}
               edges
             />
-            {/* rear panel, with an opening at the bottom for the back of the PSU */}
             <Solid
               size={[w, h - 9.5, t]}
               position={[0, 9.5 + (h - 9.5) / 2, REAR]}
@@ -1030,7 +963,6 @@ function CasePart({ parts, failed, on, ...props }) {
               color={paint}
               look={caseLook}
             />
-            {/* top dust filter: thin slats */}
             {Array.from({ length: 9 }, (_, i) => (
               <Solid
                 key={`vent${i}`}
@@ -1048,7 +980,6 @@ function CasePart({ parts, failed, on, ...props }) {
               look={caseLook}
               edges
             />
-            {/* mesh front panel, in front of the intake fans */}
             <Solid
               size={[w, h, t]}
               position={[0, h / 2, d / 2]}
@@ -1056,14 +987,12 @@ function CasePart({ parts, failed, on, ...props }) {
               look={caseLook}
               edges
             />
-            {/* rear: the dark cutout where the board's I/O panel shows */}
             <Solid
               size={[4.8, 16.4, 0.05]}
               position={[BOARD_X + 2.6, BOARD_TOP - 8.6, REAR - 0.17]}
               kind="plastic"
               look={caseLook}
             />
-            {/* exhaust vent over the rear fan: slots */}
             {Array.from({ length: 8 }, (_, i) => (
               <Solid
                 key={`slot${i}`}
@@ -1073,7 +1002,6 @@ function CasePart({ parts, failed, on, ...props }) {
                 look={caseLook}
               />
             ))}
-            {/* expansion slot covers, each held by a thumbscrew, with vents between them */}
             {covers.map((y) => (
               <group key={`cover${y}`}>
                 <Solid
@@ -1102,7 +1030,6 @@ function CasePart({ parts, failed, on, ...props }) {
                 look={caseLook}
               />
             ))}
-            {/* thumbscrews holding the side panels */}
             {[-1, 1].flatMap((side) =>
               [12, 42].map((y) => (
                 <Round
@@ -1116,7 +1043,6 @@ function CasePart({ parts, failed, on, ...props }) {
                 />
               )),
             )}
-            {/* PSU shroud */}
             <Solid
               size={[w - t * 2, t, d - t * 2]}
               position={[0, 9.5, 0]}
@@ -1131,7 +1057,6 @@ function CasePart({ parts, failed, on, ...props }) {
               color={paint}
               look={caseLook}
             />
-            {/* feet */}
             {[-1, 1].flatMap((sx) =>
               [-1, 1].map((sz) => (
                 <Round
@@ -1144,7 +1069,7 @@ function CasePart({ parts, failed, on, ...props }) {
                 />
               )),
             )}
-            {/* front intake fans and the rear exhaust fan */}
+            {/* case fans */}
             {[16, 28, 40].map((y) => (
               <Fan
                 key={y}
@@ -1162,7 +1087,7 @@ function CasePart({ parts, failed, on, ...props }) {
               look={caseLook}
               boot={boot}
             />
-            {/* power button with its LED: green when running, red when it failed to start */}
+            {/* power button */}
             <mesh position={[w / 2 - 3, h + 0.05, d / 2 - 3]}>
               <cylinderGeometry args={[0.8, 0.8, 0.3, 24]} />
               <meshBasicMaterial
@@ -1188,7 +1113,6 @@ function PsuPart(props) {
       {(look) => (
         <group>
           <Solid size={size} position={position} kind="chassis" look={look} edges />
-          {/* fan grille underneath, modular sockets at the front, switch at the back */}
           <Fan position={[-1.5, 0.75, -13.5]} size={12} axis="y" look={look} boot={props.boot} />
           <Solid size={[11, 5, 0.3]} position={[-1.5, 4.9, -4.3]} kind="plastic" look={look} />
           {Object.entries(PSU_SOCKETS).map(([name, [sx, sy]]) => (
@@ -1200,7 +1124,6 @@ function PsuPart(props) {
               look={look}
             />
           ))}
-          {/* the back, seen from behind the case: honeycomb grille, power socket, switch */}
           {Array.from({ length: 5 }, (_, row) =>
             Array.from({ length: 6 }, (_, col) => (
               <Round
@@ -1249,9 +1172,8 @@ function BoardPart(props) {
   const bottom = BOARD_TOP - height;
   const rear = BOARD_REAR;
   const front = rear + width;
-  const x = BOARD_X; // the board's surface is at x + 0.1, parts stick out towards +x
+  const x = BOARD_X;
   const dimm = layout.dimmZ;
-  // a second x16 slot and a small x1 slot under the first one, when the board is tall enough
   const lowerSlots = [pcieY - 4, pcieY - 8].filter((y) => y > bottom + 2);
 
   return (
@@ -1266,7 +1188,7 @@ function BoardPart(props) {
         <group>
           <Solid size={[0.2, height, width]} position={center} kind="pcb" look={look} edges />
 
-          {/* mounting screws in the corners */}
+          {/* screws */}
           {[
             [top - 0.8, rear + 0.8],
             [top - 0.8, front - 0.8],
@@ -1284,10 +1206,8 @@ function BoardPart(props) {
             />
           ))}
 
-          {/* the rear I/O panel, seen from behind the case */}
           <BoardIo wifi={spec(props.product, "WiFi") === "Yes"} look={look} />
 
-          {/* rear I/O shroud, and the VRM heatsinks (with fins) above and left of the socket */}
           <Solid
             size={[2.4, 9, 3.4]}
             position={[x + 1.3, top - 5.2, rear + 1.9]}
@@ -1316,7 +1236,6 @@ function BoardPart(props) {
               look={look}
             />
           ))}
-          {/* the capacitors next to the VRM */}
           {Array.from({ length: 5 }, (_, i) => (
             <Round
               key={`cap${i}`}
@@ -1328,7 +1247,6 @@ function BoardPart(props) {
               look={look}
             />
           ))}
-          {/* 8-pin CPU power plug at the top edge */}
           <Solid
             size={[1, 0.9, 2]}
             position={[x + 0.6, top - 0.6, rear + 4]}
@@ -1336,7 +1254,7 @@ function BoardPart(props) {
             look={look}
           />
 
-          {/* CPU socket: plastic frame and the metal retention bracket */}
+          {/* CPU socket */}
           <Solid
             size={[0.3, 5.2, 5.2]}
             position={[x + 0.25, socket[1], socket[2]]}
@@ -1356,7 +1274,7 @@ function BoardPart(props) {
             look={look}
           />
 
-          {/* 4 memory slots with their latches */}
+          {/* RAM slots */}
           {Array.from({ length: layout.dimms }, (_, i) => (
             <group key={`dimm${i}`}>
               <Solid
@@ -1373,7 +1291,7 @@ function BoardPart(props) {
               />
             </group>
           ))}
-          {/* 24-pin power plug at the front edge */}
+          {/* 24-pin power */}
           <Solid
             size={[1.4, 5.4, 1.2]}
             position={[x + 0.8, socket[1] - 2, front - 0.8]}
@@ -1381,7 +1299,7 @@ function BoardPart(props) {
             look={look}
           />
 
-          {/* PCIe x16 slot with its metal armor, then the lower slots */}
+          {/* PCIe slots */}
           <Solid
             size={[0.8, 0.8, 9]}
             position={[x + 0.5, pcieY, rear + 6.5]}
@@ -1397,7 +1315,6 @@ function BoardPart(props) {
               look={look}
             />
           ))}
-          {/* M.2 heatsink between the slots, chipset heatsink, CMOS battery */}
           {lowerSlots.length > 0 && (
             <Solid
               size={[0.5, 2.2, 8]}
@@ -1425,7 +1342,6 @@ function BoardPart(props) {
             kind="metal"
             look={look}
           />
-          {/* SATA ports and front panel headers along the bottom edge */}
           {[0, 1, 2, 3].map((i) => (
             <Solid
               key={`sata${i}`}
@@ -1464,7 +1380,6 @@ function CpuPart(props) {
     >
       {(look) => (
         <group>
-          {/* substrate, and the metal lid on top */}
           <Solid
             size={[0.2, 4, 4]}
             position={[socket[0] + 0.25, socket[1], socket[2]]}
@@ -1507,7 +1422,7 @@ function CoolerPart(props) {
     >
       {(look) =>
         liquid ? (
-          // pump on the CPU, two tubes, radiator and fans behind the front intake
+          // liquid cooler
           <group>
             <Round
               radius={2.6}
@@ -1558,7 +1473,7 @@ function CoolerPart(props) {
             ))}
           </group>
         ) : (
-          // air tower: base, heat pipes, a stack of aluminum fins, and its fan
+          // air cooler
           <group>
             <Solid
               size={[0.8, 4, 4]}
@@ -1602,8 +1517,7 @@ function CoolerPart(props) {
 function RamPart(props) {
   const { product, layout } = props;
   const { socket } = layout;
-  // "2x16GB" -> 2 sticks (2nd and 4th slots, like a real dual-channel setup), otherwise 4.
-  // A Mini-ITX board has only 2 slots.
+  // "2x16GB" = 2 sticks, or 4
   const pair = /2\s?x/i.test(product?.name ?? "");
   const sticks = layout.dimms === 2 ? [0, 1] : pair ? [1, 3] : [0, 1, 2, 3];
   const rgb = String(spec(product, "RGB")).toLowerCase() === "yes";
@@ -1629,7 +1543,6 @@ function RamPart(props) {
         <group>
           {sticks.map((i) => (
             <group key={i}>
-              {/* board, gold contacts, heat spreader, and the light bar when it has RGB */}
               <Solid
                 size={[3.1, 13.3, 0.12]}
                 position={[BOARD_X + 2.1, socket[1], z(i)]}
@@ -1676,7 +1589,6 @@ function StoragePart(props) {
     >
       {(look) => (
         <group>
-          {/* M.2 board with its memory chips and controller */}
           <Solid size={[0.12, 2.2, 8]} position={position} kind="pcb" look={look} edges />
           {[-2.4, 0, 2.4].map((dz) => (
             <Solid
@@ -1698,8 +1610,8 @@ function GpuPart(props) {
   const g = gpuShape(product, layout);
   const ghost = gpuShape(null, layout);
   const shroud = CASE_COLORS[spec(product, "Color")] ?? CASE_COLORS.Black;
-  const outer = g.x + g.tall / 2; // the side you see through the glass
-  const finZone = g.thick * 0.4; // aluminum fins between the board and the fans
+  const outer = g.x + g.tall / 2; // the side near the glass
+  const finZone = g.thick * 0.4;
   const shroudHeight = g.thick - finZone - 0.5;
   const plugs = g.power >= 250 ? 2 : 1;
 
@@ -1718,7 +1630,7 @@ function GpuPart(props) {
     >
       {(look) => (
         <group>
-          {/* top to bottom: metal backplate, the card's board, the fin stack, the shroud */}
+          {/* GPU layers */}
           <Solid
             size={[g.tall, 0.25, g.length]}
             position={[g.x, g.top - 0.12, g.z]}
@@ -1740,7 +1652,6 @@ function GpuPart(props) {
               look={look}
             />
           ))}
-          {/* copper heat pipes running along the fins, showing at the glass side */}
           {[-1, 0, 1].map((i) => (
             <Round
               key={`pipe${i}`}
@@ -1760,7 +1671,6 @@ function GpuPart(props) {
             look={look}
             edges
           />
-          {/* a metal accent line on the shroud, and the light strip, on the glass side */}
           <Solid
             size={[0.1, 0.3, g.length * 0.9]}
             position={[outer + 0.05, g.top - g.thick + shroudHeight * 0.75, g.z]}
@@ -1772,7 +1682,6 @@ function GpuPart(props) {
             <meshBasicMaterial color={look.error ? look.errorColor : look.accent} />
           </mesh>
 
-          {/* rear bracket with the display ports, and the gold contacts in the slot */}
           <Solid
             size={[g.tall + 0.4, g.thick + 0.4, 0.12]}
             position={[g.x, g.y, OUTSIDE + 0.05]}
@@ -1785,7 +1694,7 @@ function GpuPart(props) {
             kind="plastic"
             look={look}
           />
-          {/* one HDMI and three DisplayPorts on the first slot row, vents on the rest */}
+          {/* display ports */}
           {["hdmi", "dp", "dp", "dp"].map((type, i) => (
             <IoPort
               key={`out${i}`}
@@ -1809,7 +1718,6 @@ function GpuPart(props) {
             kind="gold"
             look={look}
           />
-          {/* power plugs on the top edge (two on power-hungry cards) */}
           {Array.from({ length: plugs }, (_, i) => (
             <Solid
               key={`plug${i}`}
@@ -1820,7 +1728,7 @@ function GpuPart(props) {
             />
           ))}
 
-          {/* fans on the underside, blowing down */}
+          {/* fans */}
           {Array.from({ length: g.fans }, (_, i) => (
             <Fan
               key={i}

@@ -16,10 +16,6 @@ import { HAIRLINE } from "@/theme/patterns";
 
 const CONTACT_EMAIL = "22graduationproject@gmail.com";
 
-// Site footer. The header already has the shop sections, the tools and the account
-// menu, so the footer doesn't repeat them: it says how the store works
-// (delivery, payment, checked builds, contact), then a thin line with © and a few links.
-// variant "public" (landing page): links go through login.
 export default function Footer({ variant = "store" }) {
   const isPublic = variant === "public";
   const link = (href) => (isPublic ? loginHref(href) : href);
@@ -130,7 +126,6 @@ export default function Footer({ variant = "store" }) {
   );
 }
 
-// The logo, one line about the store, the social icons.
 function Brand() {
   return (
     <Box>
@@ -139,7 +134,7 @@ function Brand() {
         PC parts, prebuilt PCs and setup furniture, delivered across Jordan.
       </Typography>
       <Box sx={{ display: "flex", gap: 0.5, mt: 1, ml: -1 }}>
-        {/* Placeholders: the store has no social pages yet, so these don't link anywhere */}
+        {/* no real links yet */}
         <SocialIcon label="Instagram">
           <InstagramIcon fontSize="small" />
         </SocialIcon>
@@ -164,7 +159,6 @@ function SocialIcon({ label, children }) {
   );
 }
 
-// One fact: a small blue icon, a bold line, a grey line under it.
 function Fact({ icon, title, text }) {
   return (
     <Box

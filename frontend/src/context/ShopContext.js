@@ -5,9 +5,7 @@ import { cartService } from "@/services/cartService";
 import { favoriteService } from "@/services/favoriteService";
 import { useAuth } from "@/context/AuthContext";
 
-// The logged-in user's cart and favorites, shared by the whole store:
-// the header badges update the moment a product is added anywhere.
-// Provided by (store)/layout.js, so it only exists for logged-in users.
+// cart count and favorites, used in all the store pages
 const ShopContext = createContext(null);
 
 const countItems = (cart) => cart.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -15,11 +13,9 @@ const countItems = (cart) => cart.items.reduce((sum, item) => sum + item.quantit
 export function ShopProvider({ children }) {
   const { user, updateUser } = useAuth();
   const [cartCount, setCartCount] = useState(0);
-  // The logged-in user already comes with their favorites (from login or /users/me),
-  // so they are known from the first render: no request, no empty flash on /favorites
+  // favorites come with the user, so no extra request
   const [favoriteIds, setFavoriteIds] = useState(() => user?.favorites ?? []);
 
-  // Load the cart count once when the store opens
   useEffect(() => {
     cartService
       .get()
@@ -27,7 +23,6 @@ export function ShopProvider({ children }) {
       .catch(() => {});
   }, []);
 
-  // Every cart call answers with the updated cart, so the count is always exact.
   const addToCart = useCallback(async (productId, quantity = 1) => {
     setCartCount(countItems(await cartService.add(productId, quantity)));
   }, []);
@@ -40,16 +35,13 @@ export function ShopProvider({ children }) {
     setCartCount(countItems(await cartService.remove(productId)));
   }, []);
 
-  // "Clear cart": one request empties it
   const clearCart = useCallback(async () => {
     setCartCount(countItems(await cartService.clear()));
   }, []);
 
-  // After placing an order the server empties the cart: this resets the badge.
+  // the server empties the cart after an order
   const clearCartCount = useCallback(() => setCartCount(0), []);
 
-  // Adds or removes; the API answers with the updated list of ids. The user object keeps
-  // the same list, so the store opens with the right favorites after a visit to /admin.
   const toggleFavorite = useCallback(
     async (productId) => {
       const isFavorite = favoriteIds.includes(productId);

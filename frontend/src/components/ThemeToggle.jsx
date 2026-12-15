@@ -6,25 +6,21 @@ import { AnimatePresence, motion } from "framer-motion";
 import LightModeIcon from "@mui/icons-material/LightModeOutlined";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
 
-// Switches between the light and dark color schemes.
-// MUI remembers the choice in localStorage by itself.
 export default function ThemeToggle() {
   const { mode, systemMode, setMode } = useColorScheme();
 
-  // On the server (and the very first client render) the mode is not known yet:
-  // render an empty button of the same size so nothing jumps when it appears.
+  // the server doesn't know the mode, so show an empty button first
   if (!mode) {
     return <IconButton disabled sx={{ width: 40, height: 40 }} />;
   }
 
-  // "system" means "follow the OS", so resolve it to what is actually shown.
+  // "system" = same as the device
   const current = mode === "system" ? systemMode : mode;
   const next = current === "dark" ? "light" : "dark";
 
   return (
     <Tooltip title={next === "dark" ? "Dark mode" : "Light mode"}>
       <IconButton onClick={() => setMode(next)} aria-label="Toggle dark mode">
-        {/* The icon rotates out and the new one rotates in */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
             key={current}

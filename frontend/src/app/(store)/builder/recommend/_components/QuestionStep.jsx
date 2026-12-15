@@ -19,22 +19,16 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { tint } from "@/theme/patterns";
 
-// One main question on its own screen:
-//   single -> pick one option, the next question comes by itself
-//   multi  -> pick any number, then Next
-//   number -> the budget: a slider and a field
-//   parts  -> tick the parts you have, then find each one in the store
 export default function QuestionStep({ question, value, onAnswer, onNext, onBack }) {
   const empty =
     question.type === "parts" ? !Object.keys(value ?? {}).length : !(value ?? []).length;
-  // The step is remounted for every question (key), so this resets on each one
   const movingOn = useRef(false);
   const pickSingle = (option) => {
     onAnswer(option);
-    // a double click must not skip the next question
+    // stops a double click from skipping a question
     if (movingOn.current) return;
     movingOn.current = true;
-    setTimeout(onNext, 180); // a short moment to see the choice
+    setTimeout(onNext, 180); // small delay to see the choice
   };
   const toggleMulti = (option) => {
     const list = value ?? [];
@@ -99,8 +93,6 @@ export default function QuestionStep({ question, value, onAnswer, onNext, onBack
   );
 }
 
-// The last screen: every optional preference on one page, all of them skippable.
-// Clicking a chosen option again clears it.
 export function ExtrasStep({ questions, answers, onAnswer, onBack, onNext }) {
   return (
     <Box>
@@ -159,7 +151,6 @@ export function ExtrasStep({ questions, answers, onAnswer, onBack, onNext }) {
   );
 }
 
-// A full-width answer: label, and a ✓ (or a box for "multi") on the right
 function Option({ label, selected, multi, onClick }) {
   return (
     <ButtonBase
@@ -202,9 +193,6 @@ function Option({ label, selected, multi, onClick }) {
   );
 }
 
-// "parts": the answer is { slot: productId }. A ticked part opens a search of that
-// slot's products; a part left empty (not in the store) is not sent, so the engine
-// picks one like for any other slot.
 function OwnedParts({ question, value, onChange }) {
   const [ticked, setTicked] = useState(() => Object.keys(value));
   const without = (slot) =>
@@ -244,7 +232,6 @@ function OwnedParts({ question, value, onChange }) {
   );
 }
 
-// Every product of one slot (POST /builder/options, the manual builder's list)
 function PartSearch({ slot, productId, onPick }) {
   const { data, loading } = useApi(() => buildService.options(slot, {}), [slot]);
   const products = data ?? [];
@@ -269,7 +256,6 @@ function PartSearch({ slot, productId, onPick }) {
   );
 }
 
-// The budget: a big number, a slider and a field for an exact amount
 function Budget({ question, value, onChange }) {
   const clamp = (n) => Math.min(Math.max(n, question.min), question.max);
 
@@ -296,7 +282,7 @@ function Budget({ question, value, onChange }) {
         size="small"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        // typing "1500" passes through 1, 15, 150: only bring it into range when done
+        // check the range after typing, not on every number
         onBlur={() => onChange(clamp(value || question.min))}
         slotProps={{ htmlInput: { min: question.min, max: question.max, step: question.step } }}
       />

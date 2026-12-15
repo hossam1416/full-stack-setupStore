@@ -1,7 +1,4 @@
-// Expert scenarios on the store's real catalog (scripts/seedData.js).
-// Each test says what a knowledgeable salesperson would recommend for a customer, so a
-// change in the engine or its tables that makes a recommendation worse fails here.
-//   npm test
+// real customer examples on the full catalog
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recommendFromParts } from "../utils/recommender.js";
@@ -21,7 +18,6 @@ const describe = (build) =>
     .map((slot) => `${slot}: ${name(build, slot)}`)
     .join(" | ");
 
-// The same customers as the scenario tests below, for the rules every build must follow
 const CUSTOMERS = {
   esports240: { usage: "gaming", games: ["cs2", "valorant"], refresh_rate: "240", budget: 900 },
   gaming1080: { usage: "gaming", resolution: "1080p", graphics: "high", budget: 650 },
@@ -44,8 +40,6 @@ const allBuilds = Object.entries(RESULTS).flatMap(([key, r]) =>
   r.results.map((build) => ({ key, build })),
 );
 
-// ---- The catalog itself ----
-
 test("every PC part of the catalog follows its category's builder specs", () => {
   for (const category of CATEGORIES.filter((c) => c.builderSlot)) {
     for (const product of PRODUCTS[category.name]) {
@@ -60,7 +54,6 @@ test("the catalog covers every price range, brand and platform", () => {
   assert.deepEqual([...gpuBrands].sort(), ["AMD", "Intel", "NVIDIA"]);
   const sockets = new Set(seedCatalog.cpu.map((c) => c.specs.Socket));
   for (const socket of ["AM4", "AM5", "LGA1700", "LGA1851"]) assert.ok(sockets.has(socket), socket);
-  // a board for every socket, a white option for the parts that define the look
   for (const socket of sockets) {
     assert.ok(seedCatalog.motherboard.some((b) => b.specs.Socket === socket), `board for ${socket}`);
   }
@@ -68,8 +61,6 @@ test("the catalog covers every price range, brand and platform", () => {
     assert.ok(seedCatalog[slot].some((p) => p.specs.Color === "White"), `white ${slot}`);
   }
 });
-
-// ---- Rules every recommended build must follow ----
 
 test("every build is compatible", () => {
   for (const { key, build } of allBuilds) {
@@ -124,7 +115,7 @@ test("the PSU is sized to the build, not oversized with leftover money", () => {
   for (const { key, build } of allBuilds) {
     const c = build.components;
     const checks = runChecks(Object.fromEntries(Object.entries(c).map(([s, x]) => [s, x.product])));
-    // (an office PC needs ~200W, but the smallest PSU of the store is 500W)
+    // the smallest PSU we sell is 500W
     const limit = Math.max(checks.recommendedWattage + 300, 600);
     assert.ok(spec(build, "psu", "Wattage") <= limit, `${key}: ${describe(build)}`);
   }
@@ -156,8 +147,6 @@ test("every build stays within its price limit, and the tiers really differ", ()
     if (best && cheaper) assert.ok(cheaper.totalPrice <= best.totalPrice * 0.9, key);
   }
 });
-
-// ---- Scenarios ----
 
 test("esports at 240Hz: a fast gaming CPU, not a 24-core workstation chip", () => {
   const best = tier(RESULTS.esports240, "best");
@@ -260,18 +249,14 @@ test("a budget too small for the goal says so, with the price that reaches it", 
   assert.ok(result.notes.some((n) => /reaches about \d+% of what 4K/.test(n)), result.notes.join(" / "));
 });
 
-// ---- A budget much bigger than the need ----
-
 test("big budget for a small need: says why, and offers the most powerful build", () => {
   const result = recommend({ usage: "gaming", resolution: "1080p", graphics: "high", budget: 3000 });
   const best = tier(result, "best");
   const max = tier(result, "max");
 
-  // "best" stays the smart choice: far under the budget, and the note explains it
   assert.ok(best.totalPrice < 3000 * 0.7, describe(best));
   assert.ok(result.notes.some((n) => n.includes("hardly notice")), result.notes.join(" / "));
 
-  // "max" spends the budget on real power, and says what it adds
   assert.ok(max, "no max build");
   assert.ok(max.totalPrice <= 3000 && max.totalPrice > best.totalPrice * 1.5, describe(max));
   assert.ok(max.coverage.gpu > best.coverage.gpu * 1.15, describe(max));

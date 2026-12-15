@@ -7,7 +7,6 @@ import { userService } from "@/services/userService";
 import PasswordField from "@/components/PasswordField";
 import { HAIRLINE } from "@/theme/patterns";
 
-// /account: edit the username, and change the password. The email is shown but locked.
 export default function ProfilePage() {
   return (
     <Box sx={{ display: "grid", gap: 3 }}>
@@ -25,7 +24,7 @@ function BasicInfo() {
 
   async function save() {
     const updated = await userService.updateProfile({ username });
-    // keep fields the update doesn't return (createdAt...)
+    // keep the fields that the API doesn't return here
     updateUser((current) => ({ ...current, ...updated }));
     setUsername(updated.username);
     return "Your details were saved.";
@@ -75,7 +74,6 @@ function ChangePassword() {
   });
 
   async function save() {
-    // Same rules as the backend, checked here so the user sees them under the field
     const found = {};
     if (values.next.length < 8) found.next = "At least 8 characters";
     else if (values.next.length > 72) found.next = "At most 72 characters";
@@ -114,9 +112,6 @@ function ChangePassword() {
   );
 }
 
-// A bordered form with a numbered title and its own message line.
-// onSubmit: throw an Error -> red message; return a string -> green message;
-// return null -> nothing (e.g. the fields show their own errors).
 function FormPanel({ title, subtitle, submitLabel, disabled, onSubmit, children }) {
   const [status, setStatus] = useState({ submitting: false, error: "", message: "" });
 

@@ -13,7 +13,6 @@ const COUNT = 8;
 const CARD_WIDTH = 260;
 const GAP = 16;
 
-// The newest products in a row you can swipe; each swipe stops exactly on a card (scroll snap).
 export default function NewArrivals() {
   const { data, loading } = useApi(() => productService.list({ sort: "newest", limit: COUNT }));
   const railRef = useRef(null);
@@ -62,7 +61,7 @@ export default function NewArrivals() {
           overflowX: "auto",
           scrollSnapType: "x mandatory",
           pb: 1,
-          scrollbarWidth: "none", // the arrows replace the scrollbar
+          scrollbarWidth: "none",
           "&::-webkit-scrollbar": { display: "none" },
           "& > *": { scrollSnapAlign: "start" },
         }}

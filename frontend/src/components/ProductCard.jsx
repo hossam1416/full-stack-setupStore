@@ -26,10 +26,7 @@ import { ImagePlaceholder } from "@/components/CategoryIcon";
 import CompareToggle from "@/components/CompareToggle";
 import { productPhoto } from "@/theme/patterns";
 
-// Product tile used on the landing page, dashboard and shop.
-// `href` decides where a click goes (the product page, or login for visitors).
-// Inside the store (where ShopContext exists) it also gets ♥, compare and add-to-cart
-// buttons; on the public landing page those are hidden.
+// the buttons are shown only inside the store
 export default function ProductCard({ product, href = `/products/${product.slug}` }) {
   const shop = useShop();
   const inStock = product.stock > 0;
@@ -71,7 +68,7 @@ export default function ProductCard({ product, href = `/products/${product.slug}
         </Box>
       </CardActionArea>
 
-      {/* Outside the link: buttons can't sit inside an <a> */}
+      {/* a button can't be inside a link */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, pb: 1.5, pt: 1 }}>
         <Typography sx={{ fontFamily: FONTS.mono, fontWeight: 500 }}>
           {formatPrice(product.price)}
@@ -88,7 +85,6 @@ export default function ProductCard({ product, href = `/products/${product.slug}
   );
 }
 
-// ♥ in the image corner. Filled when the product is a favorite; pops when toggled.
 function FavoriteButton({ productId }) {
   const { isFavorite, toggleFavorite } = useShop();
   const active = isFavorite(productId);
@@ -129,8 +125,6 @@ function FavoriteButton({ productId }) {
   );
 }
 
-// Cart button: spinner while adding, a ✓ for a moment when done, a ! if it failed
-// (e.g. not enough stock; the reason is in the tooltip).
 function AddToCartButton({ productId, disabled }) {
   const { addToCart } = useShop();
   const [state, setState] = useState({ status: "idle", message: "" });

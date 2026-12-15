@@ -14,8 +14,7 @@ import { formatPrice } from "@/utils/format";
 import { FONTS } from "@/theme/theme";
 import { HAIRLINE } from "@/theme/patterns";
 
-// Shown right after checkout: /order-confirmation?orderId=...
-// useSearchParams needs a Suspense boundary in Next.js.
+// useSearchParams needs Suspense in Next.js
 export default function OrderConfirmationPage() {
   return (
     <Container maxWidth="md" sx={{ py: { xs: 4, md: 8 } }}>
@@ -153,7 +152,6 @@ function Confirmation() {
   );
 }
 
-// A green circle that draws itself, then the check mark inside it.
 function DrawnCheck() {
   const reduceMotion = useReducedMotion();
   const draw = (delay) =>

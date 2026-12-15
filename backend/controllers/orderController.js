@@ -5,14 +5,14 @@ import Product from "../models/Product.js";
 import User from "../models/User.js";
 import { httpError } from "../utils/httpError.js";
 
-const LOW_STOCK = 10; // the dashboard lists products with less than this in stock
+const LOW_STOCK = 10;
 
-// Delivery costs 3 JOD, free from 100 JOD of items (the cart page shows the same rule)
+// delivery is free from 100 JOD
 const DELIVERY_FEE = 3;
 const FREE_DELIVERY_FROM = 100;
 const deliveryFeeFor = (itemsTotal) => (itemsTotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE);
 
-// Puts the items of a cancelled order back in stock (and takes back the sale)
+// return the items to stock when an order is cancelled
 const restoreStock = async (items, session) => {
   await Product.bulkWrite(
     items.map((item) => ({
@@ -25,9 +25,7 @@ const restoreStock = async (items, session) => {
   );
 };
 
-// POST /api/orders  { shippingAddress }: turns the cart into an order.
-// Taking the stock, creating the order and emptying the cart are ONE transaction:
-// all three are saved, or none of them.
+// transaction: stock, order and cart are all saved or none of them
 export const createOrder = async (req, res) => {
   const { shippingAddress } = req.body ?? {};
   const address = typeof shippingAddress === "string" ? shippingAddress.trim() : "";
@@ -36,7 +34,6 @@ export const createOrder = async (req, res) => {
     return res.status(400).json({ message: "Please provide a shipping address" });
   }
 
-  // MongoDB may retry this function, so it only works with the database (no res.json inside)
   const order = await mongoose.connection.transaction(async (session) => {
     const cart = await Cart.findOne({ user: req.user._id }).session(session);
 
@@ -49,13 +46,11 @@ export const createOrder = async (req, res) => {
     }).session(session);
     const productById = new Map(products.map((p) => [p._id.toString(), p]));
 
-    // Each update only succeeds if enough stock is left at that moment,
-    // so two buyers can never take the same last unit
+    // the stock check is inside the update, so two users can't buy the last item
     const orderItems = [];
     for (const item of cart.items) {
       const product = productById.get(item.product.toString());
 
-      // The product may have been deleted after it was added to the cart
       if (!product) {
         throw httpError(
           400,
@@ -91,7 +86,7 @@ export const createOrder = async (req, res) => {
     );
     const deliveryFee = deliveryFeeFor(itemsTotal);
 
-    // Order.create with a session needs an array
+    // create() needs an array when we use a session
     const [createdOrder] = await Order.create(
       [
         {
@@ -113,7 +108,6 @@ export const createOrder = async (req, res) => {
   res.status(201).json(order);
 };
 
-// GET /api/orders: my orders, newest first
 export const getOrders = async (req, res) => {
   const orders = await Order.find({ user: req.user._id })
     .sort({ createdAt: -1 })
@@ -122,7 +116,6 @@ export const getOrders = async (req, res) => {
   res.status(200).json(orders);
 };
 
-// GET /api/orders/:id: one of my orders (someone else's order is a 404)
 export const getOrderById = async (req, res) => {
   const order = await Order.findOne({ _id: req.params.id, user: req.user._id }).populate(
     "items.product",
@@ -135,7 +128,6 @@ export const getOrderById = async (req, res) => {
   res.status(200).json(order);
 };
 
-// GET /api/orders/admin/all?status=pending&page=1&limit=20: every order, newest first
 export const getAllOrders = async (req, res) => {
   const { status, page, limit } = req.query;
   const filter = ORDER_STATUSES.includes(status) ? { status } : {};
@@ -160,12 +152,9 @@ export const getAllOrders = async (req, res) => {
   });
 };
 
-// GET /api/orders/admin/stats: everything the admin dashboard shows, in one request
 export const getAdminStats = async (req, res) => {
-  // All the queries run at the same time
   const [totals, byStatus, recentOrders, lowStock, productsCount, customersCount] =
     await Promise.all([
-      // revenue and order count, without cancelled orders
       Order.aggregate([
         { $match: { status: { $ne: "cancelled" } } },
         { $group: { _id: null, revenue: { $sum: "$totalPrice" }, orders: { $sum: 1 } } },
@@ -183,7 +172,7 @@ export const getAdminStats = async (req, res) => {
   const revenue = totals[0]?.revenue ?? 0;
   const paidOrders = totals[0]?.orders ?? 0;
 
-  // Every status appears, even with 0 orders
+  // start every status from 0, the query only returns the ones that have orders
   const ordersByStatus = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0]));
   byStatus.forEach((s) => (ordersByStatus[s._id] = s.count));
 
@@ -198,8 +187,6 @@ export const getAdminStats = async (req, res) => {
   });
 };
 
-// PUT /api/orders/:id/status  { status }
-// A cancelled order can't change any more; cancelling puts the items back in stock.
 export const updateOrderStatus = async (req, res) => {
   const { status } = req.body ?? {};
 
@@ -221,8 +208,7 @@ export const updateOrderStatus = async (req, res) => {
   }
 
   if (status === "cancelled") {
-    // One transaction, and only a pending/shipped order matches: if two admins
-    // cancel at the same time, the stock is still put back only once
+    // check the status in the query, so the stock is returned only once
     const cancelled = await mongoose.connection.transaction(async (session) => {
       const updated = await Order.findOneAndUpdate(
         { _id: order._id, status: { $in: ["pending", "shipped"] } },

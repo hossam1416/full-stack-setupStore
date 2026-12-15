@@ -21,14 +21,11 @@ const LINKS = [
   { label: "Categories", href: "/admin/categories" },
 ];
 
-// Desktop: a fixed column on the left.
-// Phone: a top bar with a ☰ button that opens the same links in a drawer.
 export default function AdminSidebar() {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      {/* desktop */}
       <Box
         component="aside"
         sx={{
@@ -43,7 +40,6 @@ export default function AdminSidebar() {
         <SidebarContent />
       </Box>
 
-      {/* phone */}
       <Box
         sx={{
           display: { xs: "flex", md: "none" },
@@ -69,7 +65,6 @@ export default function AdminSidebar() {
   );
 }
 
-// Logo, the admin pages, then the theme toggle and a link back to the store.
 function SidebarContent({ onNavigate }) {
   const pathname = usePathname();
 
@@ -84,7 +79,7 @@ function SidebarContent({ onNavigate }) {
 
       <Box component="nav" sx={{ py: 1.5, flex: 1 }}>
         {LINKS.map((link) => {
-          // "/admin" only matches itself; the others also match their sub pages
+          // /admin is the start of every admin link, so it needs an exact match
           const active =
             link.href === "/admin" ? pathname === "/admin" : pathname.startsWith(link.href);
           return (

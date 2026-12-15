@@ -11,12 +11,7 @@ import FilterPanel, { MobileFilters } from "./_components/FilterPanel";
 import ProductResults, { PAGE_SIZE } from "./_components/ProductResults";
 import { useShopParams } from "./_components/useShopParams";
 
-// /products                      -> pick a section
-// /products?section=pc-parts     -> that section's products, with filters
-// /products?category=processors  -> one category, with its spec filters
-// /products?search=4070          -> search results
-// /products?view=all             -> every product
-// useSearchParams needs a Suspense boundary in Next.js.
+// useSearchParams needs Suspense in Next.js
 export default function ProductsPage() {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
@@ -36,14 +31,13 @@ function Shop() {
 function ProductBrowser() {
   const { params, update, filterKeys } = useShopParams();
 
-  // Which section / category the URL points to (a category also tells us its section)
+  // flatMap puts the categories of all sections in one list
   const { data: sections } = useApi(() => sectionService.listWithCategories());
   const category = sections?.flatMap((s) => s.categories).find((c) => c.slug === params.category);
   const section = sections?.find((s) =>
     category ? s.categories.includes(category) : s.slug === params.section,
   );
 
-  // Filter options for the category, or the whole section (none in search / all mode)
   const scope = params.category
     ? { category: params.category }
     : params.section
@@ -54,7 +48,6 @@ function ProductBrowser() {
     [scope],
   );
 
-  // The products themselves: every URL value is passed on (the API ignores unknown ones)
   const query = { ...params, limit: PAGE_SIZE };
   const products = useApi(() => productService.list(query), [query]);
 
@@ -85,7 +78,6 @@ function ProductBrowser() {
             display: { xs: "none", md: "block" },
             position: "sticky",
             top: 88,
-            // long filter lists scroll inside the sidebar instead of the page
             maxHeight: "calc(100vh - 110px)",
             overflowY: "auto",
             pr: 1,

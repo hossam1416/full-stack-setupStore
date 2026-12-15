@@ -15,7 +15,6 @@ import { productPhoto } from "@/theme/patterns";
 
 const LOW_STOCK = 5;
 
-// One cart line: photo, name, unit price, stock note, − qty +, line total, save / remove.
 export default function CartItem({ item, error, onQuantity, onRemove, onSave }) {
   const { product, quantity } = item;
   const image = product.images?.[0];
@@ -133,7 +132,6 @@ function StockNote({ product, tooMany }) {
   return null;
 }
 
-// − 2 + : the new number slides in from below.
 function QuantityStepper({ value, max, disabled, onChange }) {
   return (
     <Box

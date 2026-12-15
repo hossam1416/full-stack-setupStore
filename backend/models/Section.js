@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import slugify from "slugify";
 
-// Top-level shop group: "PC Parts", "Prebuilt PCs", "Furniture", "Phones"...
 const sectionSchema = new mongoose.Schema(
   {
     name: {
@@ -22,13 +21,11 @@ const sectionSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
-    // Shown on the section card of the shop landing page
     image: {
       type: String,
       trim: true,
       default: "",
     },
-    // Lower number shows first on the shop page
     order: {
       type: Number,
       default: 0,

@@ -18,9 +18,6 @@ import MonoLabel from "@/components/MonoLabel";
 import SpecFields, { toSpecValues } from "./SpecFields";
 import ImagesField from "./ImagesField";
 
-// Add / edit a product in a dialog. `product` = the one to edit, or null to add one.
-// categories: every category, each with its `specifications`.
-// The parent mounts it only while open, so the fields start fresh every time.
 export default function ProductForm({ product, categories, onSaved, onClose }) {
   const [values, setValues] = useState({
     name: product?.name ?? "",
@@ -125,7 +122,6 @@ export default function ProductForm({ product, categories, onSaved, onClose }) {
           <Button onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          {/* can't save while a photo is still uploading: it would be missing */}
           <Button type="submit" variant="contained" loading={saving} disabled={uploading}>
             {product ? "Save" : "Add product"}
           </Button>

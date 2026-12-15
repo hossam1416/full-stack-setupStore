@@ -2,10 +2,7 @@
 
 import { Box, MenuItem, TextField } from "@mui/material";
 
-// One field per specification of the chosen category, shaped by its type:
-//   text -> text field, number -> number field (with its unit),
-//   select -> menu with one choice, multiselect -> menu with several choices.
-// values: { [spec name]: value } as typed (numbers stay text until saving, see toSpecValues).
+// the input depends on the type of the spec
 export default function SpecFields({ specifications, values, onChange }) {
   const set = (name, value) => onChange({ ...values, [name]: value });
 
@@ -49,7 +46,7 @@ export default function SpecFields({ specifications, values, onChange }) {
   );
 }
 
-// What the API expects: only the category's specs, numbers as numbers, empty ones left out.
+// numbers are text in the inputs, so we convert them here
 export function toSpecValues(specifications, values) {
   const specs = {};
   for (const spec of specifications) {

@@ -17,7 +17,6 @@ export default function LoginPage() {
       title="Welcome back"
       subtitle="Log in to your setup-store account."
       submitLabel="Log in"
-      // On success the (auth) layout sees the new user and redirects.
       onSubmit={() => login(email, password)}
       footer={
         <>
@@ -25,7 +24,6 @@ export default function LoginPage() {
         </>
       }
     >
-      {/* why the user is here: the session expired, or the password changed elsewhere */}
       {notice && <Alert severity="info">{notice}</Alert>}
       <TextField
         label="Email"

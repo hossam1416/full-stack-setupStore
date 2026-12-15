@@ -9,18 +9,14 @@ import { MAX_COMPARE, useCompare } from "@/context/CompareContext";
 import MonoLabel from "@/components/MonoLabel";
 import { FLOATING_SHADOW } from "@/theme/patterns";
 
-// Bar that slides up from the bottom of the store once a product is picked for comparison.
-//   COMPARE 2/4  [Ryzen 7 7800X3D ✕] [Core i7-14700K ✕] [ + ] [ + ]   Clear  Compare →
-// Hidden on the compare page itself.
 export default function CompareTray() {
   const { items, remove, clear } = useCompare();
   const pathname = usePathname();
-  // Not on the compare page itself, nor in the builder (it has its own bottom bar on phones)
   const visible = items.length > 0 && pathname !== "/compare" && !pathname.startsWith("/builder");
 
   return (
     <>
-      {/* Empty space at the very bottom of the page, so the bar never covers the footer */}
+      {/* space so the bar doesn't cover the footer */}
       {visible && <Box sx={{ height: { xs: 112, sm: 64 } }} />}
       <AnimatePresence>
         {visible && (
@@ -70,7 +66,6 @@ export default function CompareTray() {
                     </motion.div>
                   ))}
                 </AnimatePresence>
-                {/* empty slots, so it's clear more can be added */}
                 {Array.from({ length: MAX_COMPARE - items.length }, (_, i) => (
                   <Box
                     key={i}

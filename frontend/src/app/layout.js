@@ -4,7 +4,6 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Providers from "@/components/Providers";
 import "./globals.css";
 
-// Exposed as CSS variables and used by the theme (src/theme/theme.js -> FONTS)
 const display = Bungee_Inline({ subsets: ["latin"], weight: "400", variable: "--font-display" });
 const body = Chivo({ subsets: ["latin"], variable: "--font-body" });
 const mono = Chivo_Mono({ subsets: ["latin"], variable: "--font-mono" });
@@ -17,13 +16,11 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    // suppressHydrationWarning: the script below adds the light/dark class to <html>
-    // before React loads, so the server HTML and the browser HTML differ on purpose.
+    // the theme script changes <html> before React loads
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body>
-        {/* Applies the saved light/dark choice before the page paints (no flash) */}
+        {/* stops the flash of the wrong theme */}
         <InitColorSchemeScript attribute="class" />
-        {/* Makes MUI styles render on the server in the right order */}
         <AppRouterCacheProvider>
           <Providers>{children}</Providers>
         </AppRouterCacheProvider>

@@ -1,5 +1,4 @@
-// The landing page's wording in one place. Components only handle layout.
-// (Page copy, not store data: products, sections and categories come from the API.)
+// texts of the landing page
 
 export const HERO = {
   tag: "PC parts / Prebuilt PCs / Setup furniture",
@@ -8,7 +7,6 @@ export const HERO = {
     "Every product on setup-store comes with its full specs. Pick your own parts and we check that they fit and work together, or tell us your budget and we put the build together for you.",
 };
 
-// The example build in the hero readout. Real parts, real specs.
 export const EXAMPLE_BUILD = {
   parts: [
     { slot: "CPU", name: "Ryzen 7 7800X3D", spec: "AM5" },
@@ -44,7 +42,6 @@ export const BUILDER = {
   ],
 };
 
-// Shown in the Mode A preview (a few of the builder's 11 checks)
 export const COMPATIBILITY_CHECKS = [
   "CPU ↔ motherboard socket",
   "RAM ↔ motherboard memory type",
@@ -63,7 +60,7 @@ export const COMPARE = {
   title: "Side by side, spec by spec.",
   subtitle:
     "Put up to four products from the same category next to each other. The better value in every row is marked for you.",
-  // Real public specs; `better` = index of the better value
+  // better: index of the winner
   example: {
     products: ["Ryzen 7 7800X3D", "Core i7-14700K"],
     rows: [

@@ -19,9 +19,6 @@ import { BUILDER_SLOTS } from "@/utils/builderSlots";
 import ImageUpload from "../../_components/ImageUpload";
 import SpecsEditor, { toRow, toSpecs } from "./SpecsEditor";
 
-// Add / edit a category in a dialog. `category` = the one to edit, or null to add one.
-// sections: to pick from. categories: the others, to know which builder slots are taken.
-// The parent mounts it only while open, so the fields start fresh every time.
 export default function CategoryForm({ category, sections, categories, onSaved, onClose }) {
   const [values, setValues] = useState({
     name: category?.name ?? "",
@@ -40,7 +37,7 @@ export default function CategoryForm({ category, sections, categories, onSaved, 
     onChange: (e) => setValues({ ...values, [name]: e.target.value }),
   });
 
-  // Only one category per slot: the slot of another category can't be picked
+  // each slot can have one category only
   const takenBy = (slot) =>
     categories.find((c) => c.builderSlot === slot && c._id !== category?._id);
 
@@ -51,7 +48,7 @@ export default function CategoryForm({ category, sections, categories, onSaved, 
     try {
       const data = {
         ...values,
-        builderSlot: values.builderSlot || null, // "" = not linked
+        builderSlot: values.builderSlot || null,
         specifications: toSpecs(specRows),
       };
       if (category) await categoryService.update(category._id, data);
@@ -125,7 +122,6 @@ export default function CategoryForm({ category, sections, categories, onSaved, 
           <Button onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          {/* can't save while the photo is still uploading: it would be missing */}
           <Button type="submit" variant="contained" loading={saving} disabled={uploading}>
             {category ? "Save" : "Add category"}
           </Button>

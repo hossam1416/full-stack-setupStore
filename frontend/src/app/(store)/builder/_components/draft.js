@@ -1,6 +1,4 @@
-// The build being put together, saved in the browser so leaving the page doesn't lose it.
-// { cpu: product, motherboard: product, ... }
-// Used by the builder pages (and later by "Customize" / "Open in builder").
+// save the build in the browser so it's not lost
 const KEY = "builderDraft";
 
 export function readDraft() {
@@ -15,10 +13,10 @@ export function saveDraft(parts) {
   try {
     localStorage.setItem(KEY, JSON.stringify(parts));
   } catch {
-    // storage blocked (private mode...): the draft just isn't remembered
+    // localStorage can be blocked
   }
 }
 
-// { cpu: product, ... } -> { cpu: id, ... }, what the API expects
+// the API needs only the ids
 export const toComponents = (parts) =>
   Object.fromEntries(Object.entries(parts).map(([slot, product]) => [slot, product._id]));

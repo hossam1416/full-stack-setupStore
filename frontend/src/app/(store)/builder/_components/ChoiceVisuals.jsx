@@ -9,10 +9,7 @@ import CaseBlueprint from "@/app/(store)/builder/manual/_components/CaseBlueprin
 import { FONTS } from "@/theme/theme";
 import { tint } from "@/theme/patterns";
 
-// The pictures on top of the two cards of /builder. Each one plays when it appears;
-// the page remounts it (new key) on hover to play it again.
-
-// A sample build, only to draw the blueprint (the specs shape the drawing)
+// sample build for the drawing
 const SAMPLE = {
   case: { _id: "case" },
   motherboard: { _id: "board", specs: { "Form Factor": "ATX" } },
@@ -23,9 +20,8 @@ const SAMPLE = {
   storage: { _id: "storage", specs: { Capacity: 2000 } },
   psu: { _id: "psu", specs: { Wattage: 750, Efficiency: "80+ Gold" } },
 };
-const ORDER = Object.keys(SAMPLE); // the order the parts go in
+const ORDER = Object.keys(SAMPLE);
 
-// "Build it yourself": the PC blueprint putting itself together, one part at a time
 export function AssemblingPc() {
   const reduceMotion = useReducedMotion();
   const [count, setCount] = useState(reduceMotion ? ORDER.length : 0);
@@ -57,7 +53,6 @@ const BUILDS = [
   { tier: "Premium", price: "JOD 1,320" },
 ];
 
-// "Get a recommendation": a few answers come in, then three builds come out
 export function QuestionsToBuilds() {
   const reduceMotion = useReducedMotion();
   const appear = (delay, from = { x: -12 }) =>
@@ -81,7 +76,6 @@ export function QuestionsToBuilds() {
         mx: "auto",
       }}
     >
-      {/* the answers */}
       <Box sx={{ display: "grid", gap: 1 }}>
         {ANSWERS.map((answer, i) => (
           <motion.div key={answer} {...appear(i * 0.18)}>
@@ -108,7 +102,6 @@ export function QuestionsToBuilds() {
         <ArrowForwardIcon sx={{ color: "primary.main" }} />
       </motion.div>
 
-      {/* the builds */}
       <Box sx={{ display: "grid", gap: 1 }}>
         {BUILDS.map((build, i) => (
           <motion.div key={build.tier} {...appear(0.9 + i * 0.15, { y: 10 })}>

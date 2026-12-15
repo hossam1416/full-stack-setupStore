@@ -17,7 +17,6 @@ const cartItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// One cart per user
 const cartSchema = new mongoose.Schema(
   {
     user: {

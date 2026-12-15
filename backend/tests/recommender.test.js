@@ -30,7 +30,6 @@ test("every recommended build is compatible and within its price limit", () => {
 });
 
 test("tiers are really different: budget is cheaper, premium is stronger", () => {
-  // A budget a bit short of the goal: there is something clearly stronger just above it
   const result = recommend({ usage: "gaming", games: ["cyberpunk"], resolution: "1440p", graphics: "ultra", budget: 600 });
   const budget = tier(result, "budget");
   const best = tier(result, "best");
@@ -59,20 +58,19 @@ test("NVIDIA is respected when required", () => {
 });
 
 test("look preferences are relaxed with a note when nothing fits", () => {
-  // No white compact (ITX-only) case exists in the catalog
+  // the catalog has no white mini-ITX case
   const result = recommend({ usage: "gaming", games: ["fortnite"], budget: 1600, size: "compact", color: "white" });
   assert.ok(result.results.length > 0);
   assert.ok(result.notes.some((n) => n.includes("color")));
 });
 
-// Owned parts are passed as products, like recommend() does after loading them
 const find = (slot, name) => catalog[slot].find((p) => p.name === name);
 const recommendOwning = (answers, owned) =>
   recommendFromParts(catalog, buildProfile({ ...answers, owned_parts: Object.fromEntries(Object.entries(owned).map(([s, p]) => [s, p.name])) }), owned);
 
 test("owned parts stay in every build, cost nothing, and are checked for compatibility", () => {
   const gpu = find("gpu", "Sapphire Pulse Radeon RX 7800 XT 16GB");
-  const pcCase = find("case", "Montech AIR 100 LITE"); // Micro-ATX / Mini-ITX only
+  const pcCase = find("case", "Montech AIR 100 LITE");
   const result = recommendOwning({ usage: "gaming", games: ["cs2"], budget: 1000 }, { gpu, case: pcCase });
 
   assert.ok(result.results.length > 0);
@@ -90,7 +88,7 @@ test("owned parts stay in every build, cost nothing, and are checked for compati
 });
 
 test("an owned CPU decides the platform", () => {
-  const cpu = find("cpu", "AMD Ryzen 5 5600"); // AM4, DDR4
+  const cpu = find("cpu", "AMD Ryzen 5 5600");
   for (const build of recommendOwning({ usage: "gaming", games: ["cs2"], budget: 1000 }, { cpu }).results) {
     assert.equal(build.components.motherboard.product.specs.Socket, "AM4");
     assert.equal(build.components.ram.product.specs.Type, "DDR4");
@@ -98,7 +96,7 @@ test("an owned CPU decides the platform", () => {
 });
 
 test("an owned part below the needs is kept, with a note", () => {
-  const gpu = find("gpu", "Sapphire Pulse Radeon RX 7600 8GB"); // AMD, but AI needs NVIDIA
+  const gpu = find("gpu", "Sapphire Pulse Radeon RX 7600 8GB"); // AI needs NVIDIA
   const result = recommendOwning({ usage: "ai", model_size: "small", budget: 2500 }, { gpu });
   assert.ok(result.results.length > 0);
   assert.equal(tier(result, "best").components.gpu.product.name, "Sapphire Pulse Radeon RX 7600 8GB");

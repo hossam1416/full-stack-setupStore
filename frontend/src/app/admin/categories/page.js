@@ -16,9 +16,8 @@ import CategoryForm from "./_components/CategoryForm";
 
 const slotLabel = (key) => BUILDER_SLOTS.find((s) => s.key === key)?.label;
 
-// /admin/categories: every category, grouped by section.
 export default function AdminCategoriesPage() {
-  // bumping `version` loads the list again (after add / edit / delete)
+  // change it to load the list again
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -27,7 +26,7 @@ export default function AdminCategoriesPage() {
     [version],
   );
 
-  // editing: null = closed, "new" = add form, a category = edit form
+  // null = closed, "new" = add
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
@@ -108,8 +107,6 @@ export default function AdminCategoriesPage() {
   );
 }
 
-// / PC PARTS
-//   Processors      builder: CPU     7 specs     [edit] [delete]
 function SectionGroup({ section, categories, onEdit, onDelete }) {
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.paper" }}>

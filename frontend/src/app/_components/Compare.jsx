@@ -5,7 +5,6 @@ import { FONTS } from "@/theme/theme";
 import LandingSection from "./LandingSection";
 import { COMPARE } from "./content";
 
-// Text on one side, a sample comparison table on the other.
 export default function Compare() {
   return (
     <LandingSection tinted>
@@ -21,7 +20,6 @@ export default function Compare() {
   );
 }
 
-// Sample of the compare page: the better value in each row is shown in green.
 function CompareTable({ products, rows }) {
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.default" }}>

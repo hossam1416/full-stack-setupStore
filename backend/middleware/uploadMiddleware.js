@@ -3,8 +3,7 @@ import { httpError } from "../utils/httpError.js";
 
 export const MAX_IMAGE_MB = 5;
 
-// Reads one uploaded image (form field "image") into memory as req.file.
-// It is never written to disk: the controller sends it straight to Cloudinary.
+// keep the image in memory, it goes directly to cloudinary
 export const uploadImage = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_IMAGE_MB * 1024 * 1024, files: 1 },

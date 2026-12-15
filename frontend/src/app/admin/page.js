@@ -16,7 +16,6 @@ const STATUS_COLORS = {
   cancelled: "error.main",
 };
 
-// /admin: the store's numbers, all from GET /orders/admin/stats.
 export default function AdminDashboard() {
   const { data: stats, loading, error } = useApi(() => orderService.adminStats());
 
@@ -68,7 +67,6 @@ export default function AdminDashboard() {
   );
 }
 
-// One number in a box: label on top, value under it.
 function Stat({ label, value, note }) {
   return (
     <Box
@@ -93,7 +91,6 @@ function Stat({ label, value, note }) {
   );
 }
 
-// A bordered box with a title bar and an optional link on the right.
 function Panel({ title, link, children }) {
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.paper" }}>
@@ -119,7 +116,6 @@ function Panel({ title, link, children }) {
   );
 }
 
-// The 5 newest orders: number, customer, date, total, status.
 function RecentOrders({ orders }) {
   if (orders.length === 0) return <Empty text="No orders yet." />;
 
@@ -144,7 +140,6 @@ function RecentOrders({ orders }) {
   ));
 }
 
-// Products with less than 10 in stock, lowest first.
 function LowStock({ products }) {
   if (products.length === 0) return <Empty text="Every product has 10 or more in stock." />;
 

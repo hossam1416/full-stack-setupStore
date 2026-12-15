@@ -12,14 +12,12 @@ import SectionHeading from "@/components/SectionHeading";
 import { ImagePlaceholder } from "@/components/CategoryIcon";
 import { HAIRLINE, isProductPhoto, tilePhotoStyle } from "@/theme/patterns";
 
-// Tabs for the shop sections; the chosen one shows its categories as tiles.
 export default function ShopBySection() {
   const { data: sections, loading } = useApi(() => sectionService.listWithCategories());
   const [selectedId, setSelectedId] = useState(null);
 
   if (!loading && !sections?.length) return null;
 
-  // Until the user clicks a tab, the first section is selected
   const selected = sections?.find((s) => s._id === selectedId) ?? sections?.[0];
 
   return (
@@ -32,7 +30,6 @@ export default function ShopBySection() {
         <>
           <Tabs sections={sections} selected={selected} onSelect={setSelectedId} />
 
-          {/* The old tiles fade out, then the new ones fade in */}
           <AnimatePresence mode="wait">
             <motion.div
               key={selected._id}
@@ -50,7 +47,6 @@ export default function ShopBySection() {
   );
 }
 
-// Section names in a row; the blue underline slides to the chosen one.
 function Tabs({ sections, selected, onSelect }) {
   return (
     <Box
@@ -104,9 +100,7 @@ function Tabs({ sections, selected, onSelect }) {
   );
 }
 
-// The category's photo (set by the admin), or its icon when it has none.
-// Files from public/ go through next/image (resized: the originals are large);
-// a full URL from elsewhere is shown as it is.
+// only our own images go through next/image
 function TilePhoto({ category }) {
   return (
     <Box
@@ -135,7 +129,6 @@ function TilePhoto({ category }) {
   );
 }
 
-// Each category of the section, linking to the shop filtered on it.
 function CategoryTiles({ categories }) {
   if (!categories.length) {
     return <Typography color="text.secondary">No categories in this section yet.</Typography>;

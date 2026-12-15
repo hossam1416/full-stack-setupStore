@@ -2,10 +2,6 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 
-// The site's one entrance animation: fade in while sliding up a little.
-// - inView: wait until the element scrolls into view (for sections lower on the page)
-// - delay: stagger several items (0, 0.1, 0.2...)
-// Users who turned off animations in their OS settings just see the content.
 export default function FadeIn({ children, delay = 0, y = 16, inView = false, ...props }) {
   const reduceMotion = useReducedMotion();
 
